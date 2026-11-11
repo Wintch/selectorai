@@ -1,0 +1,37 @@
+# Allowlist: ignore everything, then re-include only what belongs in the repo.
+# A new kind of file is therefore never committed by accident; to track one,
+# add an explicit "!" rule below.
+*
+
+# Directories must be re-included so git descends into them
+!*/
+
+# Top-level project files
+!.gitignore
+!LICENSE
+!*.md
+!*.py
+!*.sh
+
+# Translations and themes
+!i18n/*.json
+!themes/*.tcss
+
+# Documentation images
+!docs/*.svg
+
+# Re-deny (the last matching rule wins): bytecode, tool caches, virtualenvs,
+# logs, and local assistant/editor state or private scratch notes. Directories
+# are denied by name so nothing inside them (including *.py/*.md) is picked up.
+__pycache__/
+*.pyc
+*.pyo
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.claude/
+local-notes/
+*.log
+.DS_Store
