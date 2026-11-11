@@ -287,6 +287,10 @@ def test_cmd_models_caution_printed_for_risky_providers(monkeypatch_run):
     with tempfile.TemporaryDirectory() as tmp:
         orig_cache_file = cache_mod.CACHE_FILE
         cache_mod.CACHE_FILE = Path(tmp) / "cache.json"
+        # The caution is only printed for installed CLIs; pretend agy is installed so the
+        # test does not depend on what the machine running it has.
+        orig_installed = providers.installed
+        providers.installed = lambda p: True if p == "antigravity" else orig_installed(p)
         try:
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -296,6 +300,7 @@ def test_cmd_models_caution_printed_for_risky_providers(monkeypatch_run):
             check("caution text printed before touching antigravity's models subcommand",
                   expected_caution in out)
         finally:
+            providers.installed = orig_installed
             cache_mod.CACHE_FILE = orig_cache_file
 
 
@@ -303,6 +308,9 @@ def test_cmd_models_no_caution_for_claude_only():
     with tempfile.TemporaryDirectory() as tmp:
         orig_cache_file = cache_mod.CACHE_FILE
         cache_mod.CACHE_FILE = Path(tmp) / "cache.json"
+        # Report claude as installed regardless of the machine running the test.
+        orig_installed = providers.installed
+        providers.installed = lambda p: True if p == "claude" else orig_installed(p)
         try:
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -319,6 +327,7 @@ def test_cmd_models_no_caution_for_claude_only():
             check("claude-only run prints exactly the one expected result line, nothing else",
                   out == expected + "\n")
         finally:
+            providers.installed = orig_installed
             cache_mod.CACHE_FILE = orig_cache_file
 
 
