@@ -958,3 +958,25 @@ has started.
 Open lead: grok 1.0.106 has `grok usage --json` (plan usage limit, headless).
 Its help says it "needs Grok's background service", which breaks the
 nothing-in-the-background rule, so it is **not adopted** until evaluated.
+
+## Cached results are dropped when what they describe changes (2026-12-09)
+
+A cached status or update line must not outlive the thing it was measured on.
+Seen live: Grok's "no usage / session expired" (30 min TTL) and "installed
+v1.0.62, update available" (6 h TTL) were still on screen after the user
+logged in again and Grok had auto-updated to 1.0.106 — contradicting reality.
+
+`sai/cache.py` now stores a snapshot with each entry, `_state_snapshot(p)`:
+mtime of the provider's binary (symlinks resolved, so a self-update shows) plus
+the files in the provider's optional `state_files()` (Grok: `~/.grok/auth.json`).
+An entry is refetched when its snapshot differs from the current one.
+
+- The snapshot is taken **after** the query. A probe that rewrites its own
+  auth file (Grok does) must not invalidate its own result, or every `status`
+  would start a real session again.
+- Status entries written before this field are left alone (re-probing a gated
+  provider just to add a snapshot could itself open a live session). Update
+  entries without a snapshot are refetched: `check_update()` is a pure read.
+- Only Grok declares `state_files()` so far. Antigravity does not (its credential
+  storage moved to a keyring/plugin-secrets file and was not verified), so a
+  re-login there still waits for its 30-minute TTL.

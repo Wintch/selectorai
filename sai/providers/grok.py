@@ -55,6 +55,12 @@ def set_check_enabled(value):
     _check_enabled = value
 
 
+def state_files():
+    """Files whose change means a cached status/update result is stale
+    (read by sai.cache): a re-login rewrites auth.json."""
+    return [Path.home() / ".grok" / "auth.json"]
+
+
 def _newest_mtime(root, max_depth):
     """Newest mtime of any file or directory under root, descending at most
     max_depth levels. Unreadable entries are skipped; never raises."""

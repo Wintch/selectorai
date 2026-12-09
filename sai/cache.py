@@ -3,6 +3,8 @@ fetch_all_statuses — the one place that decides whether a cached status is
 still good enough or needs a live re-probe.
 """
 import json
+import os
+import shutil
 import sys
 import threading
 import time
@@ -145,6 +147,36 @@ def _cache_ttl(p):
     return _CACHE_TTL_OVERRIDES.get(p, DEFAULT_CACHE_TTL)
 
 
+def _state_snapshot(p):
+    """mtimes (ints, 0 = missing) of what a cached result for provider p
+    depends on: its binary (after resolving symlinks, so an auto-update
+    shows) plus any files the provider lists in state_files() (Grok's
+    auth.json). A cached entry stores this snapshot taken AFTER its query,
+    and is thrown away when the snapshot later differs. That is what stops
+    a 30-minute-old "session expired" or "update available" from outliving
+    a re-login or an update. Taking it after the query matters: a probe
+    that itself rewrites auth.json must not invalidate its own result, or
+    every `status` would launch a real session again."""
+    mod = providers.registry.get(p)
+    if mod is None:
+        return []
+    paths = []
+    try:
+        b = shutil.which(mod.BIN)
+        if b:
+            paths.append(os.path.realpath(b))
+        paths += [str(f) for f in getattr(mod, "state_files", lambda: [])()]
+    except Exception:
+        return []
+    snap = []
+    for path in paths:
+        try:
+            snap.append(int(os.stat(path).st_mtime))
+        except OSError:
+            snap.append(0)
+    return snap
+
+
 def fetch_all_statuses(provider_list, force_refresh=False, show_progress=True):
     now = time.time()
     cache = load_cache() if not force_refresh else {}
@@ -165,7 +197,12 @@ def fetch_all_statuses(provider_list, force_refresh=False, show_progress=True):
             # self-healing shape as the `kind`-missing case in the gated-
             # provider check below, not a migration that needs writing.
             lang_matches = entry.get("lang") == lang
-            if now - ts < _cache_ttl(p) and st is not None and lang_matches:
+            # Entries from before this field have no snapshot: left alone
+            # (re-probing a gated provider just to add one could itself
+            # start a live session). Only a snapshot that exists and
+            # differs from now invalidates.
+            state_same = entry.get("state") is None or entry.get("state") == _state_snapshot(p)
+            if now - ts < _cache_ttl(p) and st is not None and lang_matches and state_same:
                 if p in _CHECK_GATED_PROVIDERS:
                     # Compare the structured `kind` field, not the
                     # rendered `note` string (which is localized and
@@ -214,7 +251,7 @@ def fetch_all_statuses(provider_list, force_refresh=False, show_progress=True):
             # back above to invalidate a cache entry written under a
             # different language instead of showing stale mixed-language
             # text after a `lang`/`--lang` switch.
-            section[p] = {"timestamp": int(now), "status": st, "lang": lang}
+            section[p] = {"timestamp": int(now), "status": st, "lang": lang, "state": _state_snapshot(p)}
             if progress:
                 progress.update(1, text=t("progress_checking", provider=providers.label(p)))
 
@@ -298,7 +335,11 @@ def fetch_update_info_cached(provider_list, force_refresh=False):
     for p in provider_list:
         if not force_refresh and p in cached_map:
             entry = cached_map[p]
-            if now - entry.get("timestamp", 0) < UPDATE_CACHE_TTL:
+            # Unlike statuses, a missing snapshot also refetches here:
+            # check_update() is a pure read by contract, and an entry from
+            # before snapshots existed may describe a binary that has since
+            # updated (Grok auto-updates itself).
+            if now - entry.get("timestamp", 0) < UPDATE_CACHE_TTL and entry.get("state") == _state_snapshot(p):
                 info[p] = entry.get("info")
                 continue
         to_query.append(p)
@@ -316,7 +357,7 @@ def fetch_update_info_cached(provider_list, force_refresh=False):
             except Exception:
                 result = None
             info[p] = result
-            section[p] = {"timestamp": int(now), "info": result}
+            section[p] = {"timestamp": int(now), "info": result, "state": _state_snapshot(p)}
 
     merge_save_section("update_info", section)
     return info
