@@ -187,5 +187,9 @@
   "setup_would_models": "(dry-run) Ofrecería actualizar el listado de modelos.",
   "setup_step_finish": "-- 10. Terminando --",
   "setup_would_finish": "(dry-run) Actualizaría el estado de cada proveedor y lo mostraría aquí.",
-  "setup_closing": "Configuración lista. Ejecuta `{cmd}` cuando quieras para arrancar."
+  "setup_closing": "Configuración lista. Ejecuta `{cmd}` cuando quieras para arrancar.",
+  "note_hermes_no_quota": "sin cuota propia: el uso depende del backend configurado en Hermes",
+  "launch_hermes_safe": "Lanzando Hermes con tu modo de aprobación configurado (approvals.mode)...",
+  "launch_hermes_yolo": "Lanzando Hermes en modo YOLO (--yolo)...",
+  "launch_hermes_resume": "  (retomando la sesión más reciente: hermes --continue)"
 }

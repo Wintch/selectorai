@@ -57,6 +57,7 @@ def main():
     import sai.providers.codex  # noqa: F401
     import sai.providers.antigravity  # noqa: F401
     import sai.providers.grok  # noqa: F401
+    import sai.providers.hermes  # noqa: F401
 
     check("import sai + non-ui submodules", True)
 

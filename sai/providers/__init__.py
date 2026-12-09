@@ -11,15 +11,16 @@ import shutil
 import subprocess
 
 from sai.i18n import t
-from sai.providers import antigravity, claude, codex, grok
+from sai.providers import antigravity, claude, codex, grok, hermes
 
-ORDER = ["claude", "codex", "antigravity", "grok"]
+ORDER = ["claude", "codex", "antigravity", "grok", "hermes"]
 
 registry = {
     "claude": claude,
     "codex": codex,
     "antigravity": antigravity,
     "grok": grok,
+    "hermes": hermes,
 }
 
 

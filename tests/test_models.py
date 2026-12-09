@@ -351,7 +351,7 @@ def test_cmd_models_writes_cache_for_all_providers(monkeypatch_run):
             with redirect_stdout(buf):
                 models.cmd_models([])
             saved = json.loads(cache_mod.CACHE_FILE.read_text())["models"]
-            check("all 4 providers got a cache entry", set(saved) == {"claude", "codex", "antigravity", "grok"})
+            check("all 5 providers got a cache entry", set(saved) == {"claude", "codex", "antigravity", "grok", "hermes"})
             check("claude entry is static with the alias list",
                   saved["claude"]["static"] is True and saved["claude"]["models"] == ["fable", "opus", "sonnet", "haiku"])
             check("codex entry has models: null (no subcommand)", saved["codex"]["models"] is None)

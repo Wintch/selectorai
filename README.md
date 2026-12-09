@@ -4,7 +4,7 @@ Rotate between your AI coding CLIs from one retro terminal picker — built
 for the start of an SSH session.
 
 selectorai installs, updates, and picks between Claude Code, Codex CLI,
-Antigravity, and Grok Build: shows quota and last-use for each, probes
+Antigravity, Grok Build, and Hermes Agent (no quota of its own; see [docs/HERMES.md](docs/HERMES.md)): shows quota and last-use for each, probes
 whether the provider's own service is actually up, and launches whichever
 one you pick with a fixed, predictable set of flags. Provider-agnostic on
 purpose — it works the same whether your CLIs are on free or paid plans;

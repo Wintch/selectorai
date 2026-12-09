@@ -478,6 +478,7 @@ stable. Applies to the picker and both fallback menus alike.
 | Codex CLI | `--ask-for-approval never --sandbox workspace-write` (no prompts, but confined to the workspace) | `--dangerously-bypass-approvals-and-sandbox` — no sandbox at all, only meant for already-isolated environments |
 | Antigravity | `--mode auto` — `agy --help` lists `--mode` with `accept-edits`, `auto` and `plan`, so the default has the same shape as Claude's and Grok's `auto` presets (it also offers `--sandbox`, which selectorai does not use) | `--dangerously-skip-permissions` (identical flag name to Claude — same underlying CLI framework) — full bypass |
 | Grok Build | `--permission-mode auto` — confirmed via `grok --help`, the exact same enum as Claude's (`default`/`acceptEdits`/`auto`/`dontAsk`/`bypassPermissions`/`plan`) | `--permission-mode bypassPermissions` — same flag, the full-bypass enum value instead of a separate dangerous flag |
+| Hermes Agent | **no per-launch flag** (documented exception): approvals are the persisted `approvals.mode` (`manual`/`smart`/`off`) in Hermes's `config.yaml`, so a plain launch honours whatever you configured. `--safe-mode` exists but disables config, plugins and MCP, so it is not used | `--yolo` — "bypass all dangerous command approval prompts" |
 
 These are the fixed "preset" — the same flags fire on every launch, so behavior
 stays predictable. `--yolo`/`--continue` only toggle within that preset; they
@@ -907,3 +908,30 @@ Not yet confirmed live either way.
 Candidates that were evaluated and rejected (Perplexity `pplx`, Chinese-model
 CLIs, Ollama, third-party routers and wrappers) live in
 [`docs/RESEARCH.md`](RESEARCH.md).
+
+## Hermes Agent
+
+Provider `hermes` (Nous Research). Install, key loading and daily use are in
+[`docs/HERMES.md`](HERMES.md). Verified 2026-12-09 against a real install,
+Hermes Agent v1.0.0, using read-only commands only.
+
+- **No quota of its own.** Hermes is model-agnostic; quota belongs to the
+  backend in its credential pool. Shown like Codex: `no-usage-api`, with a
+  note. `hermes usage --json` exists but only covers some backends and was
+  deliberately not wired in.
+- **Nothing in the background.** Installed with `--no-gateway-service`;
+  selectorai never starts `hermes gateway`. `hermes status` shows
+  `Gateway: stopped`, `Jobs: 0`.
+- **Install:** `install.sh` with `--no-gateway-service --skip-browser
+  --skip-computer-use` (user-level, no sudo needed).
+- **Login / keys:** `hermes model` (interactive). `hermes login` is deprecated
+  and `hermes auth add` requires a provider argument, so neither is the entry
+  point. selectorai never sees or stores a key.
+- **Resume:** `--continue` / `-c`. **Prompt:** `hermes chat -q` (`-q` exists
+  only on `chat`; on a TTY it seeds an interactive session). Flags go after
+  `chat` because `--continue` takes an optional value and would swallow a
+  following subcommand.
+- **Last used:** newest mtime of `~/.hermes/state.db` / `state.db-wal` /
+  `sessions/`. Verified after a real run (both db files update immediately).
+- **Update check:** `hermes --version` plus `hermes update --check`; only the
+  "Up to date" result is understood (the update-available text was not seen).
