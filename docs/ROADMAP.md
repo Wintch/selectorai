@@ -7,7 +7,7 @@ models) and [`docs/CAPABILITIES.md`](CAPABILITIES.md) (what each tracked CLI
 exposes for plugins, skills, MCP, updates and sessions). Both are dated
 snapshots; re-verify before building on them.
 
-Order reflects the project's stance: get the four existing providers solid
+Order reflects the project's stance: get the existing providers solid
 first, then consider new providers, then local models, then ideas borrowed
 from other projects.
 

@@ -2,8 +2,9 @@
 
 Research snapshot: **September 2026** (CLI versions current at that time;
 subcommands and output formats change between releases, so re-check before
-building on any of it). Scope: what each of selectorai's four tracked CLIs
-(`claude`, `codex`, `agy`, `grok`) exposes for (1) listing and disabling
+building on any of it). Scope: what each of the four CLIs audited here
+(`claude`, `codex`, `agy`, `grok`; Hermes was added later and is covered in
+[HERMES.md](HERMES.md) instead) exposes for (1) listing and disabling
 installed plugins/skills, (2) MCP servers, (3) subagents, (4) a
 non-interactive version/update check, and (5) session listing/resume beyond
 a blind `--continue`. The motivating problem: an enabled skill or plugin

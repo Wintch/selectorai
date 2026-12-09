@@ -305,6 +305,7 @@ service, to print your public IP. If that request fails the line is skipped.
 | **Codex CLI** | ✅ real, as of the last Codex turn | No non-interactive command exists (not in `codex --help`, `codex login status` or `codex doctor`), but Codex appends its own rate-limit readout to every session transcript, `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (`token_count` events with `rate_limits.primary/secondary`). `status()` reads the tail of the newest transcripts: a pure file read, no launch, no network, no tmux (see [below](#codex-usage-is-read-from-its-session-transcripts)) | `resets_at` epoch per window, with countdown. Window label from `window_minutes` (300 → Session 5h, 10080 → Weekly, 43200 → Monthly). `kind: "no-usage-api"` + a note when there is nothing trustworthy to show |
 | **Antigravity (`agy`)** | ✅ confirmed live, and opt-in | `agy -p "/usage"`, gated behind `--check-antigravity`. Format confirmed against a real logged-in account (see below) — but the CLI can still trigger a fresh OAuth popup even after a prior successful login, due to upstream session bugs | Exact ISO timestamp per bucket, reformatted to local time |
 | **Grok Build (xAI)** | ⚠️ confirmed live, opt-in, **experimental** | A tmux-driven scrape of `/info`'s "Usage limit" popup tab, gated behind `--check-grok` — see [below](#groks---check-grok--live-but-via-a-tmux-driven-tui-scrape-not-a-flag) for the full mechanism and why there's no flag or JSON field to poll instead. Confirmed live this bar doesn't reliably predict the real cutoff (see the "Marked experimental" subsection below) — shown with a permanent caveat line, not treated as trustworthy the way the other three are | "Resets: <Month Day, HH:MM>" text, parsed the same way Claude's human-readable reset strings are (`sai.timeutil._parse_reset_epoch`) |
+| **Hermes Agent** | ➖ not applicable | Model-agnostic: quota is whatever the chosen backend (NVIDIA NIM, OpenRouter, Anthropic…) enforces, and Hermes has no account-level limit of its own. `status()` returns `kind: "no-usage-api"` with a note and never shells out (`hermes usage --json` exists but only covers some backends; not wired in). Last-used and update checks do work | None. See [HERMES.md](HERMES.md) |
 
 Grok is a genuinely different case from the other three — not "no data",
 but "the data only exists inside a pager-only TUI panel, never headlessly".
@@ -370,6 +371,7 @@ probe (so it adds no wall time), cached 5 minutes:
 | Codex CLI | `status.openai.com/api/v2/components.json` — incident.io behind a Statuspage-compatible API; worst state across the components named `Codex ...` plus the bare "CLI" entry | live; incident.io reports `full_outage` where Statuspage says `major_outage`, both are handled |
 | Antigravity | `status.cloud.google.com/incidents.json` — flat JSON array covering every Google Cloud product. Only an active incident (`end` null) whose `affected_products` include a Gemini product counts, and it maps to degraded at most (a proxy product, not proof Antigravity is down). No relevant incident is "unknown", not "operational" | live; resolved incidents stay in the array with an `end` timestamp |
 | Grok Build | none — `status.x.ai` serves its real status page fine to a browser, but 403s a non-browser request to anything that looks like its status API (Cloudflare bot protection; a plain request even 404s there, so that path isn't real to begin with), and otherwise only exposes an RSS feed of free-text statuses. Always reports unknown rather than guessing. | live, confirmed 403/404 |
+| Hermes Agent | none — model-agnostic, so there is no single service to probe; the backend's own status page is the relevant one and depends on your configuration | n/a, never queried |
 
 **Why components, not the page-wide `status.indicator`:** that field covers
 every product on the page. A single unrelated component in full outage on the
@@ -402,6 +404,7 @@ fires on explicit request.
 | Codex CLI | None — no `models` subcommand anywhere in `codex --help`; model choice is only ever a `-m <name>` flag per-invocation, nothing enumerable | `--help` audit |
 | Antigravity | `agy models` — confirmed to exist (`agy models --help` → "List available models") | `--help` audit confirms the subcommand exists; its *auth* behavior on a bare invocation is unverified — same failure class as `agy -p /usage` (see `--check-antigravity` below), so it only ever runs from this explicit command |
 | Grok Build | `grok models` — confirmed to exist (`grok --help` → "List available models and exit") | `--help` audit confirms the subcommand exists; auth behavior likewise unverified |
+| Hermes Agent | None — `list_models()` returns `None`. Model and provider are chosen interactively with `hermes model` (and the catalog it shows can be stale; see [HERMES.md](HERMES.md#known-gaps)) | n/a, nothing enumerable headlessly |
 
 Output parsing for `agy`/`grok` (`sai/providers/base.py`'s
 `parse_model_lines`) is defensive on purpose (strip each line, drop blanks
@@ -418,10 +421,10 @@ to refresh it.
 ## Update checks — automatic, unlike `models`
 
 Grounded in [`docs/CAPABILITIES.md`](CAPABILITIES.md)'s per-provider audit.
-Unlike model listings above (explicit-only, since two of four providers have
+Unlike model listings above (explicit-only, since two of five providers have
 unverified auth behavior on a bare invocation), a version/update check is
-confirmed **safe to run automatically** for three of the four providers —
-none of these three risk an auth popup or mutate anything, they're pure
+confirmed **safe to run automatically** for four of the five providers —
+none of these four risk an auth popup or mutate anything, they're pure
 reads:
 
 | Provider | Command | Confirmed live |
@@ -430,6 +433,7 @@ reads:
 | Codex CLI | `~/.codex/version.json` (`{"latest_version": ..., ...}`, maintained by Codex itself) + `codex --version` for the installed side — no subprocess needed for the "latest" half at all | live, reports installed and latest version |
 | Grok Build | `grok update --check --json` → `{"currentVersion", "latestVersion", "updateAvailable", ...}` in one call | live, reports installed and latest version |
 | Antigravity (`agy`) | none — `agy update --help` never confirmed read-only vs. update-and-mutate, so `sai/providers/antigravity.py`'s `check_update()` returns `None` unconditionally rather than risk it | not attempted |
+| Hermes Agent | `hermes --version` for the installed side, `hermes update --check` for the rest ("up to date" → latest = installed; any other wording → latest unknown, never guessed) | live, 2026-12-09 |
 
 Wired in as a third parallel probe alongside quota-status and service-status
 (`sai.cli._fetch_provider_data`, three threads instead of the earlier two —
@@ -484,7 +488,7 @@ is off for good. What's there now instead is simpler to predict: most
 recently used first, then the next-most-recent, and so on — whatever you
 touched last is always at the top. Providers you've never used (or that
 tie some other way) keep `providers.ORDER`'s own order (`sai/providers/__init__.py`:
-Claude, Codex, Antigravity, Grok) among themselves, since Python's sort is
+Claude, Codex, Antigravity, Grok, Hermes) among themselves, since Python's sort is
 stable. Applies to the picker and both fallback menus alike.
 
 ## Auto-mode flags, per provider
@@ -514,7 +518,7 @@ policy, regardless of what the inner CLI would do.
 
 ## Resuming (`--continue` / `-c`)
 
-All four CLIs can pick up the most recent session instead of starting fresh
+All five CLIs can pick up the most recent session instead of starting fresh
 — confirmed directly against each `--help` (for `agy` and `grok` the
 behavior is taken from `--help` text, not a live run):
 
@@ -524,6 +528,7 @@ behavior is taken from `--help` text, not a live run):
 | Codex CLI | `codex resume --last` — a subcommand, not a flag, so `-c` reroutes the whole invocation through it | `codex resume` (no `--last`); add `--all` to include other working directories |
 | Antigravity | `-c, --continue` — same shape as Claude | `agy --conversation <id>` — resume a specific past conversation by ID |
 | Grok Build | `-c, --continue` — "most recent session for the current working directory", confirmed via `grok --help`, identical wording to Claude's | `-r, --resume [id_or_title]` — interactive picker, or match by session title (case-insensitive) |
+| Hermes Agent | `-c, --continue [NAME]` — the optional value would swallow a following subcommand, so with a prompt the flags go after `chat` (`hermes chat --continue -q "…"`) | `hermes --help` / `hermes chat --help` |
 
 `./selectorai.py --continue` (or `-c`) passes this straight through for
 whichever provider gets chosen/launched. It resumes silently (no picker) —
@@ -585,8 +590,9 @@ Each provider's real login entry point, verified against its own `--help`
 | Codex CLI | `codex login --device-auth` — explicitly requests the URL+code flow instead of letting it default to auto-opening a local browser, so it works the same whether you're local or remote |
 | Antigravity | bare `agy` — it has no separate login subcommand; it auto-detects there's no session and runs its own local-browser-or-URL flow |
 | Grok Build | `grok login --device-auth` — same flag, same phone-friendly reasoning as Codex's |
+| Hermes Agent | `hermes model` — interactive provider/model picker (`hermes login` is deprecated, `hermes auth add` needs a provider argument). Keys can also be added with `hermes auth add <provider> --type api-key`. Whether `hermes model` opens a browser for OAuth providers is **not verified**; API-key providers (NVIDIA, OpenRouter) need none | `hermes --help` |
 
-All four get wrapped the same way, which is the actual point of this
+All five get wrapped the same way, which is the actual point of this
 command — this is the generalized fix for the
 [Error 400 URL-corruption bug](#known-bug-error-400-invalid_request-on-that-url)
 below, applied everywhere a provider might print a long auth URL, not just
@@ -633,12 +639,13 @@ always derived from it (`100 - pct_used`), never stored separately.
 
 ## Install methods (all verified, no sudo required)
 
-All four install into the user's home directory, not system paths:
+All five install into the user's home directory, not system paths:
 
 - **Claude Code**: `curl -fsSL https://claude.ai/install.sh | bash` → native binary in `~/.local/bin`, self-updates (`claude update`, confirmed via `claude doctor` → `Auto-updates: enabled`).
 - **Codex CLI**: `curl -fsSL https://chatgpt.com/codex/install.sh | sh` → standalone binary in `~/.codex/packages/standalone`, symlinked from `~/.local/bin`. This replaced the old `npm install -g @openai/codex` default (still works, but requires Node; a system-wide npm install lives outside the home directory and needs `sudo npm uninstall -g @openai/codex` to remove once migrated).
 - **Antigravity**: `curl -fsSL https://antigravity.google/cli/install.sh | bash` → binary at `~/.local/bin/agy`, PATH added to `~/.profile`.
 - **Grok Build**: `curl -fsSL https://x.ai/cli/install.sh | bash` → binary at `~/.grok/bin/grok` (also symlinks an `agent` alias), symlinked from `~/.local/bin/grok`, PATH added to `~/.bashrc`. Confirmed live: installs cleanly with no sudo and no Node.
+- **Hermes Agent**: `curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --no-gateway-service --skip-browser --skip-computer-use` → user-level install under `~/.hermes` with `hermes` in `~/.local/bin`; the flags keep it from installing a login-time service or a browser driver (see [HERMES.md](HERMES.md)).
 
 `./selectorai.py install` runs the right one automatically depending on
 whether the binary already exists (install vs. update).

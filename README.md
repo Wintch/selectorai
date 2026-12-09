@@ -31,7 +31,8 @@ caveats worth reading before you trust them blindly.
   by the status of their own components (not the page-wide indicator, which
   covers unrelated products); Antigravity only by active Gemini-related
   Google Cloud incidents, as a warning at most; Grok has no machine-readable
-  status page and is never probed.
+  status page and Hermes is model-agnostic (no single service), so neither is
+  probed.
 - **Background tmux sessions + reattach** — launches persist through an
   SSH drop or a closed laptop lid, with a "reattach" offer and an output
   peek the next time you open the picker.
@@ -43,10 +44,10 @@ caveats worth reading before you trust them blindly.
   wrapper that reconstructs a copy-pastable single-line URL, even when
   your terminal line-wrapped it.
 - **Update-availability checks** — read-only checks for Claude Code, Codex
-  and Grok (installed version, latest known version, update available or
-  not) shown in the detail panel and in `status`, cached for six hours.
+  Grok and Hermes (installed version, latest known version, update available
+  or not) shown in the detail panel and in `status`, cached for six hours.
   They never install anything; Antigravity is skipped because its update
-  command can't be confirmed read-only. Some probes (Grok's) contact the
+  command can't be confirmed read-only. Some probes (Grok's, Hermes's) contact the
   provider's update server.
 - **Three languages** (English, Español, Русский) and **three themes**,
   switchable live from inside the picker (`L`/`T`). Languages are
@@ -85,6 +86,7 @@ No test ever invokes a real AI CLI.
 | **Codex CLI** | ✅ Read from Codex's own session files | Codex has no non-interactive usage command, but it records the same limits `/status` shows in every session transcript (`~/.codex/sessions/`). selectorai reads that file: nothing is launched, no network, nothing in the background. The number is as fresh as your last Codex turn, so it shows how old it is, and it is hidden (with a note) once that limit window has reset or you logged in again. |
 | **Antigravity** | ✅ Live, opt-in | `agy -p "/usage"` works, but an unauthenticated call can pop a real Google OAuth browser window — gated behind `--check-antigravity` for that reason. |
 | **Grok Build** | ⚠️ Live, opt-in, **experimental** | The "Usage limit" tab of grok's own `/info` popup has it, but only as an interactive TUI panel — no headless flag or JSON field exposes it. Gated behind `--check-antigravity`'s sibling flag, `--check-grok`, which opens a real `grok` session in a throwaway tmux window to read that panel. **Don't trust the % blindly**: in testing this bar showed `0% used` right up until a real session got cut off entirely — the visible weekly bar and whatever undocumented limit actually stops you don't appear to be the same thing. Treat it as "some signal", not a reliable countdown. |
+| **Hermes Agent** | ➖ Not applicable | Hermes is model-agnostic: the quota belongs to whichever backend you pointed it at (NVIDIA, OpenRouter, Anthropic…), not to Hermes, so selectorai shows a note instead of a number and runs nothing to find one. Its last-use time (from `~/.hermes`) and update check still work. See [docs/HERMES.md](docs/HERMES.md). |
 
 Full sourcing, confirmation steps, and the incidents behind each of these
 is in [`docs/NOTES.md`](docs/NOTES.md#what-status-actually-means-per-provider).

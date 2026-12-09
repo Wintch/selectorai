@@ -60,7 +60,7 @@ confirmed a read-only way to do that (Antigravity does this today).
    in both the code comment and the docs. See rule 5 in
    `docs/ARCHITECTURE.md`.
 
-2. **Find the install command, and confirm it needs no sudo.** All four
+2. **Find the install command, and confirm it needs no sudo.** All
    existing providers install into the user's home directory
    (`~/.local/bin`, `~/.codex/`, etc.) — see
    [`docs/NOTES.md`](NOTES.md#install-methods-all-verified-no-sudo-required).

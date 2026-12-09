@@ -120,7 +120,9 @@ def _parse_google_incidents(data):
     return None
 
 
-# provider -> (url, parser). Deliberately no "grok" entry: status.x.ai
+# provider -> (url, parser). Deliberately no "hermes" entry either: it is
+# model-agnostic, so there is no single service to probe.
+# Deliberately no "grok" entry: status.x.ai
 # serves its real status page fine to a browser (200) but 403s a
 # non-browser client on anything that looks like its status API (verified
 # 2026-08-17: `curl -A Mozilla/5.0 https://status.x.ai/api/v2/status.json`
@@ -164,7 +166,7 @@ def fetch_service_states(provider_names):
     "outage"|None} for every name in provider_names — never raises, never
     blocks longer than ~_SERVICE_TIMEOUT wall-clock total (each probe runs
     in its own thread, so N providers cost the same ~3s as one, not N×3s).
-    A provider with no entry in _SERVICE_URLS (currently just "grok") is
+    A provider with no entry in _SERVICE_URLS (currently "grok" and "hermes") is
     never queried at all and comes back None."""
     names = list(provider_names)
     to_query = [p for p in names if p in _SERVICE_URLS]
