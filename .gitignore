@@ -12,6 +12,7 @@
 !*.md
 !*.py
 !*.sh
+!CONTRIBUTING
 
 # Translations and themes
 !i18n/*.json
