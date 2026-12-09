@@ -1,0 +1,31 @@
+# Contributors
+
+selectorai is a terminal picker for AI coding CLIs. The following organizations and individuals contribute through their respective CLI integrations:
+
+| Provider | Organization | Notes |
+|---|---|---|
+| **Claude Code** | Anthropic | Primary AI coding CLI integration |
+| **Codex CLI** | OpenAI | Codex command-line interface |
+| **Antigravity** | Google/Google Cloud | antigravity-cli for Gemini models |
+| **Grok Build** | xAI | XAI's Grok Build CLI |
+| **Hermes Agent** | Nous Research | Model-agnostic agent framework |
+
+## Adding a New Provider
+
+When adding a new provider to selectorai:
+
+1. **Create the provider module** in `sai/providers/<name>.py` following the contract in `sai/providers/base.py`
+2. **Register it** in `sai/providers/__init__.py` — add the key to `ORDER` and add an entry to `registry`
+3. **Update this file** — add the new provider to the table above with its organization
+4. **Run `./selectorai.py status`** to verify the provider appears correctly
+
+## Contribution Workflow
+
+- All provider modules must implement the contract: `NAME`, `LABEL`, `BIN`, `INSTALL_CMD`, `UPDATE_CMD`, `LOGIN_CMD`, `status()`, `last_used_epoch()`, `launch()`, `list_models()`, `check_update()`
+- Providers with no usage API (like Hermes and Codex) report `kind: "no-usage-api"` and show a note instead of percentages
+- Auth-gated providers (Antigravity, Grok) are off by default and require `--check-antigravity` / `--check-grok` to probe live usage
+- The `ORDER` list in `sai/providers/__init__.py` controls the menu display order
+
+## Maintainer
+
+This project is maintained by the selectorai community. See `LICENSE` for copyright information.
