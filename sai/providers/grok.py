@@ -109,9 +109,16 @@ _PROBE_SESSION = "selectorai-grok-probe"
 # ignores both, which is why (1) and the login-screen check below exist too.
 _PROBE_CMD = ["env", "-u", "DISPLAY", "-u", "WAYLAND_DISPLAY", "BROWSER=/bin/false", "grok"]
 _AUTH_NEEDED = "auth-needed"  # sentinel returned by _live_usage_limit()
-# ASSUMED (the real login screen was never captured): if the ready prompt
-# never shows but the pane talks about signing in, treat it as expired.
-_LOGIN_SCREEN_RE = re.compile(r"sign[ -]?in|log[ -]?in|grok login|authenticat", re.I)
+# If the ready prompt never shows but the pane is a sign-in screen, the
+# session is expired. VERIFIED 2026-12-09 (grok 1.0.106, stored login with an
+# invalid refresh token, no display): the screen reads "Approve in your
+# browser to finish signing in." / a device code / "Click to copy sign-in
+# URL" / "Waiting for approval…". The generic words stay as a fallback for
+# other versions' wording.
+_LOGIN_SCREEN_RE = re.compile(
+    r"approve in your browser|finish signing in|waiting for approval|sign[ -]?in|log[ -]?in|grok login|authenticat",
+    re.I,
+)
 
 
 def _has_login():

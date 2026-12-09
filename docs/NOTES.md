@@ -939,6 +939,14 @@ Hermes Agent v1.0.0, using read-only commands only.
 - **Nothing in the background.** Installed with `--no-gateway-service`;
   selectorai never starts `hermes gateway`. `hermes status` shows
   `Gateway: stopped`, `Jobs: 0`.
+- **Exception, verified 2026-12-09:** opening a session (TUI or `chat -q`)
+  makes Hermes auto-start a detached `gateway run --idle-exit` helper that
+  outlives the session by `gateway.unmanaged_idle_exit_seconds` (default
+  600). With 30 it stayed up through 70s of idle in an open session and was
+  gone ~53s after `/exit`. Documented in HERMES.md as a one-time
+  `hermes config set`; selectorai never edits Hermes's config.
+- **Interactive launch from the provider** (`hermes.launch()` on a real TTY,
+  inside tmux): welcome screen and prompt come up, `/exit` returns cleanly.
 - **Install:** `install.sh` with `--no-gateway-service --skip-browser
   --skip-computer-use` (user-level, no sudo needed).
 - **Login / keys:** `hermes model` (interactive). `hermes login` is deprecated
@@ -965,7 +973,7 @@ invisible and a hang over SSH. Fixes in `sai/providers/grok.py`:
 - The probe starts grok as `env -u DISPLAY -u WAYLAND_DISPLAY BROWSER=/bin/false grok`
   so it cannot open a window on Linux/BSD (macOS `open` ignores both).
 - If the ready prompt never appears and the pane mentions signing in, report
-  `auth-needed` (**ASSUMED** wording, the real login screen was never captured).
+  `auth-needed` (wording **verified** 2026-12-09 on grok 1.0.106: "Approve in your browser to finish signing in" / "Waiting for approval…", captured from a throwaway HOME holding a fake stored login, under the probe's no-display env — no browser opened).
 - Fix: `./selectorai.py auth grok` (device-code login, no local browser).
 
 Not covered: a stored login whose refresh token was *revoked* still looks

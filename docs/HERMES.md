@@ -22,11 +22,26 @@ never starts `hermes gateway`, and never enables selectorai's own
 `background on` tmux persistence for it unless you turn that on yourself
 (`./selectorai.py background on`; it is off by default).
 
+**One thing Hermes does on its own.** When you open a session, Hermes starts
+a helper process (`hermes gateway run --idle-exit`, ~270 MB) that serves the
+session, and by default it keeps running for 10 minutes after you quit
+(`gateway.unmanaged_idle_exit_seconds: 600`). It is not a messaging gateway
+and connects to nothing, but it is a process left running, so shorten it once
+after installing:
+
+```bash
+hermes config set gateway.unmanaged_idle_exit_seconds 30
+```
+
+Verified: with 30, the helper stays up while a session is open (also while
+idle) and exits about 50 seconds after you quit. selectorai does not change
+your Hermes config for you.
+
 Check that nothing is left running at any time:
 
 ```bash
 hermes status          # expect: Gateway: ✗ stopped, Jobs: 0
-pgrep -af hermes       # expect: no output after you quit
+pgrep -af hermes       # expect: no output about a minute after you quit
 ```
 
 Hermes also has a skill "curator" that does maintenance on skills the agent

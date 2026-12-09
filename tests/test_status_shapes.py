@@ -249,7 +249,7 @@ def test_grok_login_screen_is_auth_needed(monkeypatch_run):
     monkeypatch_run({
         ("tmux", "kill-session", "-t", session_name): "",
         ("tmux", "new-session", "-d", "-s", session_name, "-x", "200", "-y", "50", *grok._PROBE_CMD): "",
-        ("tmux", "capture-pane", "-t", session_name, "-p"): "Your session has expired. Run `grok login` to sign in again.\n",
+        ("tmux", "capture-pane", "-t", session_name, "-p"): "Approve in your browser to finish signing in.\n   WTHT-CEYV\nMake sure your browser shows this code.\nClick to copy sign-in URL\nWaiting for approval…\n   ctrl+q  quit\n",  # captured from grok 1.0.106
         ("tmux", "send-keys", "-t", session_name, "Escape"): "",
     })
     orig_available, orig_login, orig_sleep = grok.session.available, grok._has_login, grok.time.sleep
@@ -263,6 +263,12 @@ def test_grok_login_screen_is_auth_needed(monkeypatch_run):
         grok.session.available, grok._has_login, grok.time.sleep = orig_available, orig_login, orig_sleep
         grok.set_check_enabled(False)
     check("grok login screen: kind == auth-needed", st["kind"] == "auth-needed")
+
+
+def test_grok_login_screen_regex_matches_the_captured_screen():
+    real = "Approve in your browser to finish signing in.\nWaiting for approval…"
+    check("captured login screen matches", bool(grok._LOGIN_SCREEN_RE.search(real)))
+    check("the ready prompt does not", not grok._LOGIN_SCREEN_RE.search("Ask anything…  /info for session details"))
 
 
 def test_grok_probe_cannot_open_a_browser():
@@ -406,6 +412,7 @@ def main():
     test_antigravity_not_checked()
     test_grok_not_checked()
     test_grok_tmux_missing()
+    test_grok_login_screen_regex_matches_the_captured_screen()
     test_grok_probe_cannot_open_a_browser()
     test_grok_has_login_reads_no_secrets()
     test_codex_has_no_dead_ratelimit_machinery()
