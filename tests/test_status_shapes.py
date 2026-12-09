@@ -301,14 +301,6 @@ def test_grok_tmux_missing():
     check("grok no-tmux: kind == no-usage-api", st["kind"] == "no-usage-api")
 
 
-def test_codex_status_is_always_no_usage_api():
-    st = codex.status()
-    assert_status_shape("codex status", st)
-    check("codex status: kind == no-usage-api", st["kind"] == "no-usage-api")
-    check("codex status: pct_used is None", st["pct_used"] is None)
-    check("codex status: no rows", st["rows"] == [])
-
-
 def test_codex_has_no_dead_ratelimit_machinery():
     # Launches are exec'd, never captured, so nothing could ever call these;
     # they were removed rather than kept as dead code.
@@ -416,7 +408,6 @@ def main():
     test_grok_tmux_missing()
     test_grok_probe_cannot_open_a_browser()
     test_grok_has_login_reads_no_secrets()
-    test_codex_status_is_always_no_usage_api()
     test_codex_has_no_dead_ratelimit_machinery()
     test_antigravity_launch_default_is_not_a_permission_bypass()
     test_antigravity_launch_yolo_bypasses_permissions()

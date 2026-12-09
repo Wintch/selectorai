@@ -71,7 +71,6 @@
   "summary_both_nolabel": "{left}% свободно / {pct}% занято",
   "summary_no_data": "нет данных",
   "note_claude_login_expired": "не удалось прочитать /usage (сессия истекла?)",
-  "note_codex_no_cli_usage": "процент использования недоступен через неинтерактивный CLI",
   "note_codex_unknown_date": "неизвестно (не удалось разобрать дату, последнее сообщение: {msg})",
   "note_antigravity_no_usage": "процент использования недоступен (не подтверждено через CLI) — запустите 'agy' один раз, чтобы войти",
   "note_antigravity_skipped": "не проверено (передайте --check-antigravity для проверки; делайте это только после того, как 'agy' уже входил в систему — иначе откроется всплывающее окно входа Google)",
@@ -192,5 +191,12 @@
   "launch_hermes_safe": "Запуск Hermes с настроенным режимом подтверждений (approvals.mode)...",
   "launch_hermes_yolo": "Запуск Hermes в режиме YOLO (--yolo)...",
   "launch_hermes_resume": "  (продолжаем последнюю сессию: hermes --continue)",
-  "note_grok_login_expired": "В Grok нет входа или сессия истекла: выполните `./selectorai.py auth grok` (вход по коду устройства, браузер на этой машине не нужен). Проверка не запускала grok, чтобы не открывать окно входа."
+  "note_grok_login_expired": "В Grok нет входа или сессия истекла: выполните `./selectorai.py auth grok` (вход по коду устройства, браузер на этой машине не нужен). Проверка не запускала grok, чтобы не открывать окно входа.",
+  "note_codex_no_snapshot": "использование ещё не записано (Codex пишет его после первого хода)",
+  "note_codex_login_changed": "вход изменился после последней записи — появится снова после следующего хода в Codex",
+  "note_codex_window_reset": "окно лимита сброшено после вашего последнего хода в Codex — появится снова после следующего хода",
+  "label_monthly": "Месяц",
+  "label_codex_window_d": "окно {n} дн.",
+  "label_codex_window_h": "окно {n} ч",
+  "codex_as_of": " · данные: {ago}"
 }

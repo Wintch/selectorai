@@ -71,7 +71,6 @@
   "summary_both_nolabel": "{left}% libre / {pct}% usado",
   "summary_no_data": "sin datos",
   "note_claude_login_expired": "no se pudo leer /usage (¿sesión vencida?)",
-  "note_codex_no_cli_usage": "no hay % de uso disponible vía CLI no interactiva",
   "note_codex_unknown_date": "desconocido (no se pudo interpretar la fecha, último mensaje: {msg})",
   "note_antigravity_no_usage": "no hay % de uso disponible (no confirmado vía CLI) — ejecuta 'agy' una vez para iniciar sesión",
   "note_antigravity_skipped": "no comprobado (pasa --check-antigravity para probar; hazlo solo después de que 'agy' ya haya iniciado sesión una vez — si no, abre una ventana de login de Google)",
@@ -192,5 +191,12 @@
   "launch_hermes_safe": "Lanzando Hermes con tu modo de aprobación configurado (approvals.mode)...",
   "launch_hermes_yolo": "Lanzando Hermes en modo YOLO (--yolo)...",
   "launch_hermes_resume": "  (retomando la sesión más reciente: hermes --continue)",
-  "note_grok_login_expired": "Grok no tiene sesión o ya venció: ejecutá `./selectorai.py auth grok` (login con código de dispositivo, sin navegador en esta máquina). El chequeo de uso no abrió grok, para no disparar una ventana de inicio de sesión."
+  "note_grok_login_expired": "Grok no tiene sesión o ya venció: ejecutá `./selectorai.py auth grok` (login con código de dispositivo, sin navegador en esta máquina). El chequeo de uso no abrió grok, para no disparar una ventana de inicio de sesión.",
+  "note_codex_no_snapshot": "aún no hay uso registrado (Codex lo anota tras tu primer turno)",
+  "note_codex_login_changed": "cambió el login desde el último uso registrado — vuelve a aparecer tras tu próximo turno en Codex",
+  "note_codex_window_reset": "la ventana del límite se reinició desde tu último turno en Codex — vuelve a aparecer tras el próximo",
+  "label_monthly": "Mensual",
+  "label_codex_window_d": "ventana de {n} días",
+  "label_codex_window_h": "ventana de {n}h",
+  "codex_as_of": " · dato de {ago}"
 }

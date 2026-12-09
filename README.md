@@ -82,7 +82,7 @@ No test ever invokes a real AI CLI.
 | Provider | Quota check | Why |
 |---|---|---|
 | **Claude Code** | ✅ Live, always | The only CLI with a confirmed working non-interactive usage query (`claude -p "/usage"`) — no gating needed. |
-| **Codex CLI** | ❌ Not available | No non-interactive usage command exists anywhere in `codex --help`/`doctor`/`login status`, so selectorai shows a note instead of a number. There is no reactive rate-limit detection either: launches are `exec`'d, so there is no captured output to scan for a limit message. |
+| **Codex CLI** | ✅ Read from Codex's own session files | Codex has no non-interactive usage command, but it records the same limits `/status` shows in every session transcript (`~/.codex/sessions/`). selectorai reads that file: nothing is launched, no network, nothing in the background. The number is as fresh as your last Codex turn, so it shows how old it is, and it is hidden (with a note) once that limit window has reset or you logged in again. |
 | **Antigravity** | ✅ Live, opt-in | `agy -p "/usage"` works, but an unauthenticated call can pop a real Google OAuth browser window — gated behind `--check-antigravity` for that reason. |
 | **Grok Build** | ⚠️ Live, opt-in, **experimental** | The "Usage limit" tab of grok's own `/info` popup has it, but only as an interactive TUI panel — no headless flag or JSON field exposes it. Gated behind `--check-antigravity`'s sibling flag, `--check-grok`, which opens a real `grok` session in a throwaway tmux window to read that panel. **Don't trust the % blindly**: in testing this bar showed `0% used` right up until a real session got cut off entirely — the visible weekly bar and whatever undocumented limit actually stops you don't appear to be the same thing. Treat it as "some signal", not a reliable countdown. |
 
@@ -163,7 +163,7 @@ Everything mutable lives here, never in the repo — the repo is safe to
 
 ## Known limitations
 
-- Codex exposes no usage query at all, so it never shows a quota number.
+- Codex usage is only as fresh as your last Codex turn (it is read from the session files Codex writes); before your first turn, or after a window reset or re-login, it shows a note instead of a number.
 - Antigravity's quota is live but opt-in, and its own session persistence
   is flaky upstream: it can re-prompt for login unpredictably.
 - Grok's quota bar is experimental and unreliable (see the table above).

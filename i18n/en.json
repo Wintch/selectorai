@@ -71,7 +71,6 @@
   "summary_both_nolabel": "{left}% left / {pct}% used",
   "summary_no_data": "no data",
   "note_claude_login_expired": "couldn't read /usage (login expired?)",
-  "note_codex_no_cli_usage": "no usage % available via non-interactive CLI",
   "note_codex_unknown_date": "unknown (couldn't parse date, last message: {msg})",
   "note_antigravity_no_usage": "no usage % available (not confirmed via CLI) — run 'agy' once to sign in",
   "note_antigravity_skipped": "not checked (pass --check-antigravity to probe; only do this after 'agy' has logged in once — otherwise it opens a Google OAuth browser popup)",
@@ -192,5 +191,12 @@
   "launch_hermes_safe": "Launching Hermes with your configured approval mode (approvals.mode)...",
   "launch_hermes_yolo": "Launching Hermes in YOLO mode (--yolo)...",
   "launch_hermes_resume": "  (resuming most recent session: hermes --continue)",
-  "note_grok_login_expired": "Grok is signed out or its session expired: run `./selectorai.py auth grok` (device-code login, no browser needed on this machine). The usage probe did not start grok, to avoid triggering a sign-in window."
+  "note_grok_login_expired": "Grok is signed out or its session expired: run `./selectorai.py auth grok` (device-code login, no browser needed on this machine). The usage probe did not start grok, to avoid triggering a sign-in window.",
+  "note_codex_no_snapshot": "no usage recorded yet (Codex logs it after your first turn)",
+  "note_codex_login_changed": "login changed since the last recorded usage — shows again after your next Codex turn",
+  "note_codex_window_reset": "limit window reset since your last Codex turn — shows again after your next turn",
+  "label_monthly": "Monthly",
+  "label_codex_window_d": "{n}-day window",
+  "label_codex_window_h": "{n}h window",
+  "codex_as_of": " · as of {ago}"
 }

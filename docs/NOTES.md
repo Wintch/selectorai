@@ -302,7 +302,7 @@ service, to print your public IP. If that request fails the line is skipped.
 | | Session/weekly % | Data source | Reset info |
 |---|---|---|---|
 | **Claude Code** | ✅ real, live | `claude -p "/usage"` — this is the only CLI with a working non-interactive usage query confirmed without any extra gating | Exact reset time per bucket (session 5h, weekly, weekly-Fable). Which buckets `/usage` prints differs between Claude Code versions (a recent build printed only the weekly ones), so a bucket that wasn't parsed is simply absent: never shown as a made-up `0% used`, never counted toward the worst-case percentage |
-| **Codex CLI** | ➖ no usage data | No non-interactive command exists (confirmed: not in `codex --help`, not in `codex login status`, not in `codex doctor`; the real data lives behind an internal `account/rateLimits/read` JSON-RPC method used only by the TUI's `app-server`, not worth reverse-engineering for this). Launches are exec'd, never piped, so there is no captured output to scan for a rate-limit error either (ARCHITECTURE rule 3) | None. `status()` reports `kind: "no-usage-api"` with no rows |
+| **Codex CLI** | ✅ real, as of the last Codex turn | No non-interactive command exists (not in `codex --help`, `codex login status` or `codex doctor`), but Codex appends its own rate-limit readout to every session transcript, `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (`token_count` events with `rate_limits.primary/secondary`). `status()` reads the tail of the newest transcripts: a pure file read, no launch, no network, no tmux (see [below](#codex-usage-is-read-from-its-session-transcripts)) | `resets_at` epoch per window, with countdown. Window label from `window_minutes` (300 → Session 5h, 10080 → Weekly, 43200 → Monthly). `kind: "no-usage-api"` + a note when there is nothing trustworthy to show |
 | **Antigravity (`agy`)** | ✅ confirmed live, and opt-in | `agy -p "/usage"`, gated behind `--check-antigravity`. Format confirmed against a real logged-in account (see below) — but the CLI can still trigger a fresh OAuth popup even after a prior successful login, due to upstream session bugs | Exact ISO timestamp per bucket, reformatted to local time |
 | **Grok Build (xAI)** | ⚠️ confirmed live, opt-in, **experimental** | A tmux-driven scrape of `/info`'s "Usage limit" popup tab, gated behind `--check-grok` — see [below](#groks---check-grok--live-but-via-a-tmux-driven-tui-scrape-not-a-flag) for the full mechanism and why there's no flag or JSON field to poll instead. Confirmed live this bar doesn't reliably predict the real cutoff (see the "Marked experimental" subsection below) — shown with a permanent caveat line, not treated as trustworthy the way the other three are | "Resets: <Month Day, HH:MM>" text, parsed the same way Claude's human-readable reset strings are (`sai.timeutil._parse_reset_epoch`) |
 
@@ -314,26 +314,43 @@ approach, and the two-layer live confirmation behind this are in
 further down this file — kept there rather than duplicated here since it's
 long enough to want its own section.
 
-**Why Codex can't just be polled like Claude:** there is no `codex usage`,
-no flag, nothing under `codex --help`. `codex doctor` and `codex login
-status` don't carry it either. It only shows via the interactive `/status`
-slash command inside the TUI. This is a real gap, not an oversight — the
-only place the number exists is the TUI itself. An earlier version tried to
-catch Codex's own rate-limit error (which names the exact reset date) by
-piping a launch through `tee`; that broke Codex's `isatty(stdout)` check at
-startup (it refuses to start with "Error: stdout is not a terminal"), so
-launches are exec'd again and selectorai reports nothing for Codex rather
-than guess.
+### Codex usage is read from its session transcripts
 
-**This is purely a display limitation, not a launch/auth problem** — worth
-spelling out because it reads as broken otherwise: `no usage % available
-via non-interactive CLI` next to Codex just means selectorai has no way to
-show you a number, nothing about whether Codex itself works. Launching
-Codex through the picker is completely unaffected either way, same as it
-always was. Codex still correctly shows ONLINE (see `classify()` in
-`sai/health.py` — `kind: "no-usage-api"` maps to ONLINE with no reason,
-same bucket as "not-checked", because *unknown* isn't the same thing as
-*unhealthy*).
+There is no `codex usage`, no flag, and `codex doctor` / `codex login status`
+don't carry it; the TUI's `/status` is the only place Codex *prints* it.
+But the TUI gets it from the same data it writes into every transcript, so
+selectorai reads the file instead of driving the TUI (no tmux scrape like
+Grok's, nothing launched, nothing running afterwards). Verified 2026-12-09
+against real transcripts on a free plan: one window,
+`{"used_percent": 31.0, "window_minutes": 43200, "resets_at": <epoch>}`,
+`secondary: null`, `plan_type: "free"`.
+
+Because it is a record of the *last turn*, not a live query, `status()`
+refuses to show it when it can no longer be true, rather than show a stale
+number as current:
+
+- **window already reset** (`resets_at` in the past): that row is dropped;
+  with no live window left the note says the window reset and the number
+  returns after the next Codex turn;
+- **login newer than the reading** (`auth.json` mtime after the event, so
+  possibly another account): hidden with a note;
+- **no transcript yet / none with a reading** (only the 8 newest
+  transcripts are searched): a note, never a made-up 0%;
+- a reading older than 10 minutes carries "as of Nh ago" in the reset column.
+
+An earlier version tried to catch Codex's own rate-limit error by piping a
+launch through `tee`; that broke Codex's `isatty(stdout)` check ("Error:
+stdout is not a terminal"), so launches are exec'd again. Reading the
+transcript afterwards needs none of that.
+
+Not verified: transcripts of paid plans (a 5h + weekly pair is handled by
+the code and unit-tested with synthetic events, but has not been seen in a
+real file), and the exact set of `window_minutes` values Codex uses.
+
+When Codex has no trustworthy reading (`kind: "no-usage-api"`) it still shows
+ONLINE: `classify()` in `sai/health.py` maps that kind to ONLINE with no
+reason, same bucket as "not-checked", because *unknown* isn't the same thing
+as *unhealthy*. Launching Codex is unaffected either way.
 
 ## Service status — a real outage marks a provider offline too
 
@@ -888,9 +905,9 @@ Not yet confirmed live either way.
 
 ## Known limitations
 
-- Codex has no usage detection at all: there is no non-interactive usage
-  query and launches are exec'd (never piped), so selectorai can neither
-  poll nor catch a rate-limit message. Antigravity (opt-in,
+- Codex usage is a record of your last Codex turn (read from its session
+  transcripts), not a live query: it is hidden once the window resets or
+  you log in again, and absent before the first turn. Antigravity (opt-in,
   `--check-antigravity`) and Grok (opt-in, experimental, `--check-grok`)
   have live checks, with the caveats described in their sections above.
 - Antigravity's session persistence has been unreliable in some `agy`

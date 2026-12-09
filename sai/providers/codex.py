@@ -2,10 +2,13 @@
 import json
 import os
 import subprocess
+import time
+from datetime import datetime
 from pathlib import Path
 
 from sai import session
 from sai.i18n import t
+from sai.timeutil import _reset_with_countdown, fmt_ago
 
 NAME = "codex"
 LABEL = "Codex CLI (OpenAI)"
@@ -18,18 +21,148 @@ LOGIN_CMD = ["codex", "login", "--device-auth"]
 LOGIN_STATUS_CMD = ["codex", "login", "status"]
 
 
+def _home():
+    return Path.home() / ".codex"
+
+
 def last_used_epoch():
-    f = Path.home() / ".codex" / "history.jsonl"
+    f = _home() / "history.jsonl"
     return int(f.stat().st_mtime) if f.exists() else 0
 
 
+# Codex records its own rate-limit readout in every session transcript
+# (~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl): each turn appends an event
+#   {"timestamp": "...Z", "payload": {"type": "token_count",
+#     "rate_limits": {"primary":   {"used_percent": 31.0,
+#                                   "window_minutes": 43200,
+#                                   "resets_at": <epoch>},
+#                     "secondary": null | {...}, "plan_type": "free", ...}}}
+# Verified 2026-12-09 against real files on a free plan (one 30-day window).
+# It is the same number the TUI's /status prints, but read from a file the
+# CLI already wrote: nothing is launched, nothing touches the network, and
+# nothing runs in the background. The price is that it is only as fresh as
+# the last Codex turn, so status() below refuses to show it when it can no
+# longer be true (window reset since, or the login changed since).
+_TAIL_BYTES = 1 << 20  # transcripts can be huge; the newest event is at the end
+_MAX_FILES = 8         # newest transcripts to look through for a snapshot
+
+
+def _rollouts_newest_first():
+    """Yield transcript paths, newest first, without walking the whole tree:
+    the layout is sessions/YYYY/MM/DD/rollout-<timestamp>-<id>.jsonl, so
+    reverse-sorted directory names and file names are already time order."""
+    root = _home() / "sessions"
+
+    def subdirs(d):
+        try:
+            return sorted((x for x in d.iterdir() if x.is_dir()), reverse=True)
+        except OSError:
+            return []
+
+    for y in subdirs(root):
+        for m in subdirs(y):
+            for d in subdirs(m):
+                try:
+                    files = sorted(d.glob("rollout-*.jsonl"), reverse=True)
+                except OSError:
+                    continue
+                yield from files
+
+
+def _snapshot_from(path):
+    """(timestamp_epoch, rate_limits dict) of the last token_count event that
+    carries rate limits in this transcript, or None."""
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - _TAIL_BYTES))
+            data = fh.read()
+    except OSError:
+        return None
+    best = None
+    for raw in data.splitlines():
+        if b"rate_limits" not in raw:
+            continue
+        try:
+            ev = json.loads(raw)
+        except ValueError:
+            continue  # the first line of a tail read can be cut in half
+        pl = ev.get("payload") if isinstance(ev, dict) else None
+        if not isinstance(pl, dict) or pl.get("type") != "token_count":
+            continue
+        rl = pl.get("rate_limits")
+        if not isinstance(rl, dict) or not any(
+            isinstance(rl.get(k), dict) and isinstance(rl[k].get("used_percent"), (int, float))
+            for k in ("primary", "secondary")
+        ):
+            continue  # an event without any window is not a reading
+        try:
+            ts = datetime.fromisoformat(str(ev.get("timestamp")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        best = (ts, rl)
+    return best
+
+
+def _latest_snapshot():
+    for i, f in enumerate(_rollouts_newest_first()):
+        if i >= _MAX_FILES:
+            break
+        snap = _snapshot_from(f)
+        if snap:
+            return snap
+    return None
+
+
+def _window_label(minutes):
+    if minutes == 300:
+        return t("label_session_5h")
+    if minutes == 10080:
+        return t("label_weekly")
+    if minutes == 43200:
+        return t("label_monthly")
+    if not isinstance(minutes, (int, float)) or minutes <= 0:
+        return t("label_limit")
+    if minutes % 1440 == 0:
+        return t("label_codex_window_d", n=int(minutes // 1440))
+    return t("label_codex_window_h", n=max(1, int(round(minutes / 60))))
+
+
 def status():
-    # Codex exposes no usage/quota readout anywhere a script can reach
-    # (no `/usage`-style headless command, no local file), and launches are
-    # exec'd — never piped — so there's no captured output to scan for a
-    # rate-limit error either (docs/ARCHITECTURE.md rule 3). So there is
-    # honestly nothing to report: kind "no-usage-api", no quota rows.
-    return {"pct_used": None, "rows": [], "note": t("note_codex_no_cli_usage"), "kind": "no-usage-api"}
+    snap = _latest_snapshot()
+    if snap is None:
+        return {"pct_used": None, "rows": [], "note": t("note_codex_no_snapshot"), "kind": "no-usage-api"}
+    ts, rl = snap
+    # A re-login (possibly to another account) rewrites auth.json; a number
+    # recorded before that may describe a different account.
+    try:
+        if (_home() / "auth.json").stat().st_mtime > ts:
+            return {"pct_used": None, "rows": [], "note": t("note_codex_login_changed"), "kind": "no-usage-api"}
+    except OSError:
+        pass
+    now = time.time()
+    rows = []
+    for key in ("primary", "secondary"):
+        w = rl.get(key)
+        if not isinstance(w, dict) or not isinstance(w.get("used_percent"), (int, float)):
+            continue
+        reset = w.get("resets_at")
+        if not isinstance(reset, (int, float)):
+            continue
+        if reset <= now:
+            # That window rolled over after the last recorded turn: the old
+            # percentage no longer applies and the new one is unknown.
+            continue
+        pct = max(0, min(100, int(round(w["used_percent"]))))
+        when = datetime.fromtimestamp(reset).strftime("%b %d, %H:%M")
+        text = _reset_with_countdown(when, epoch=reset)
+        if now - ts > 600:
+            text += t("codex_as_of", ago=fmt_ago(int(ts)))
+        rows.append((_window_label(w.get("window_minutes")), pct, text))
+    if not rows:
+        return {"pct_used": None, "rows": [], "note": t("note_codex_window_reset"), "kind": "no-usage-api"}
+    return {"pct_used": max(r[1] for r in rows), "rows": rows, "note": None, "kind": "ok"}
 
 
 def list_models():
@@ -54,7 +187,7 @@ def check_update():
     except Exception:
         installed = None
     try:
-        latest = json.loads((Path.home() / ".codex" / "version.json").read_text()).get("latest_version")
+        latest = json.loads((_home() / "version.json").read_text()).get("latest_version")
     except Exception:
         latest = None
     if installed is None and latest is None:

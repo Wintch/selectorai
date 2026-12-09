@@ -224,10 +224,8 @@ provider_status_claude() {
 
 provider_status_codex() {
   # OpenAI doesn't expose usage % through any non-interactive Codex CLI
-  # command (it only lives in /status inside the TUI session, via the
-  # internal app-server protocol), and launches are exec'd rather than piped,
-  # so there is no output to scan for a rate-limit error either. We don't
-  # guess: just say so.
+  # command. (The Python picker reads it from Codex's session transcripts;
+  # this legacy shell script doesn't, so it just says so rather than guess.)
   STATUS_NOTE="no usage % available via non-interactive CLI"
 }
 
