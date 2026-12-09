@@ -935,3 +935,26 @@ Hermes Agent v1.0.0, using read-only commands only.
   `sessions/`. Verified after a real run (both db files update immediately).
 - **Update check:** `hermes --version` plus `hermes update --check`; only the
   "Up to date" result is understood (the update-available text was not seen).
+
+## Grok probe must never trigger a sign-in (2026-12-09)
+
+The opt-in `--check-grok` probe starts a real interactive `grok` in tmux. With
+an expired session, grok began its own inline sign-in (its log showed
+`auth: inline auth flow ... headless:false`), which opens a browser window:
+invisible and a hang over SSH. Fixes in `sai/providers/grok.py`:
+
+- No stored login in `~/.grok/auth.json` (no entry with a refresh token) ->
+  report `auth-needed` and **do not start grok at all**.
+- The probe starts grok as `env -u DISPLAY -u WAYLAND_DISPLAY BROWSER=/bin/false grok`
+  so it cannot open a window on Linux/BSD (macOS `open` ignores both).
+- If the ready prompt never appears and the pane mentions signing in, report
+  `auth-needed` (**ASSUMED** wording, the real login screen was never captured).
+- Fix: `./selectorai.py auth grok` (device-code login, no local browser).
+
+Not covered: a stored login whose refresh token was *revoked* still looks
+valid offline; it is only caught by the login-screen check above, after grok
+has started.
+
+Open lead: grok 1.0.106 has `grok usage --json` (plan usage limit, headless).
+Its help says it "needs Grok's background service", which breaks the
+nothing-in-the-background rule, so it is **not adopted** until evaluated.

@@ -191,5 +191,6 @@
   "note_hermes_no_quota": "no quota of its own: usage depends on the backend configured in Hermes",
   "launch_hermes_safe": "Launching Hermes with your configured approval mode (approvals.mode)...",
   "launch_hermes_yolo": "Launching Hermes in YOLO mode (--yolo)...",
-  "launch_hermes_resume": "  (resuming most recent session: hermes --continue)"
+  "launch_hermes_resume": "  (resuming most recent session: hermes --continue)",
+  "note_grok_login_expired": "Grok is signed out or its session expired: run `./selectorai.py auth grok` (device-code login, no browser needed on this machine). The usage probe did not start grok, to avoid triggering a sign-in window."
 }

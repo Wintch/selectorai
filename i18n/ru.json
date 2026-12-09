@@ -191,5 +191,6 @@
   "note_hermes_no_quota": "собственной квоты нет: расход зависит от бэкенда, настроенного в Hermes",
   "launch_hermes_safe": "Запуск Hermes с настроенным режимом подтверждений (approvals.mode)...",
   "launch_hermes_yolo": "Запуск Hermes в режиме YOLO (--yolo)...",
-  "launch_hermes_resume": "  (продолжаем последнюю сессию: hermes --continue)"
+  "launch_hermes_resume": "  (продолжаем последнюю сессию: hermes --continue)",
+  "note_grok_login_expired": "В Grok нет входа или сессия истекла: выполните `./selectorai.py auth grok` (вход по коду устройства, браузер на этой машине не нужен). Проверка не запускала grok, чтобы не открывать окно входа."
 }

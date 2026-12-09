@@ -191,5 +191,6 @@
   "note_hermes_no_quota": "sin cuota propia: el uso depende del backend configurado en Hermes",
   "launch_hermes_safe": "Lanzando Hermes con tu modo de aprobación configurado (approvals.mode)...",
   "launch_hermes_yolo": "Lanzando Hermes en modo YOLO (--yolo)...",
-  "launch_hermes_resume": "  (retomando la sesión más reciente: hermes --continue)"
+  "launch_hermes_resume": "  (retomando la sesión más reciente: hermes --continue)",
+  "note_grok_login_expired": "Grok no tiene sesión o ya venció: ejecutá `./selectorai.py auth grok` (login con código de dispositivo, sin navegador en esta máquina). El chequeo de uso no abrió grok, para no disparar una ventana de inicio de sesión."
 }

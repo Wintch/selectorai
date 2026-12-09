@@ -93,6 +93,32 @@ def last_used_epoch():
 
 
 _PROBE_SESSION = "selectorai-grok-probe"
+# The probe starts a REAL interactive grok. If grok's session is expired it
+# starts its own inline login (observed 2026-12-09, grok 1.0.62 log:
+# "auth: inline auth flow ... headless:false"), which opens a browser window
+# — invisible and a hang when the user is on an SSH session. So the probe
+# (1) never starts grok when there is no stored login, and (2) starts it with
+# no display and a BROWSER that always fails, so it cannot open a window
+# even if the session turns out to be expired. Linux/BSD only: macOS `open`
+# ignores both, which is why (1) and the login-screen check below exist too.
+_PROBE_CMD = ["env", "-u", "DISPLAY", "-u", "WAYLAND_DISPLAY", "BROWSER=/bin/false", "grok"]
+_AUTH_NEEDED = "auth-needed"  # sentinel returned by _live_usage_limit()
+# ASSUMED (the real login screen was never captured): if the ready prompt
+# never shows but the pane talks about signing in, treat it as expired.
+_LOGIN_SCREEN_RE = re.compile(r"sign[ -]?in|log[ -]?in|grok login|authenticat", re.I)
+
+
+def _has_login():
+    """True if ~/.grok/auth.json holds a stored login (any entry with a
+    refresh token). Reads the file only to test for the key; never returns
+    or logs a secret. No file / unreadable / no token -> False."""
+    try:
+        data = json.loads((Path.home() / ".grok" / "auth.json").read_text())
+    except Exception:
+        return False
+    return isinstance(data, dict) and any(
+        isinstance(v, dict) and v.get("refresh_token") for v in data.values()
+    )
 _PROBE_READY_TIMEOUT = 20  # seconds — grok's own TUI boot time, observed
 # live between 1s (warm) and ~15s (cold/slow network) on the machine this
 # was developed on; 20s leaves headroom without hanging forever on a
@@ -136,15 +162,21 @@ def _live_usage_limit():
     fixed — this Tabs up to 3 times and stops as soon as "Weekly limit"
     appears in the pane, so a future reorder doesn't silently break it).
 
-    Returns (label, pct_used, reset_text) or None if grok's session never
+    Returns the sentinel _AUTH_NEEDED when grok has no usable login (never
+    starting grok in the no-stored-login case), else
+    (label, pct_used, reset_text) or None if grok's session never
     became ready, or the pane never showed the Usage limit tab (e.g.
     reordered popup UI in a future grok version). Never raises.
     """
     if not session.available():  # tmux itself missing
         return None
+    if not _has_login():
+        # Never start grok without a stored login: it would begin its own
+        # sign-in flow. Report "needs login" without touching grok at all.
+        return _AUTH_NEEDED
     _tmux("kill-session", "-t", _PROBE_SESSION)  # clear any stale probe
     started = _tmux(
-        "new-session", "-d", "-s", _PROBE_SESSION, "-x", "200", "-y", "50", "grok",
+        "new-session", "-d", "-s", _PROBE_SESSION, "-x", "200", "-y", "50", *_PROBE_CMD,
         timeout=10,
     )
     if started is None or started.returncode != 0:
@@ -152,9 +184,12 @@ def _live_usage_limit():
     try:
         ready = False
         for _ in range(_PROBE_READY_TIMEOUT):
-            if re.search(r"│\s*❯", _capture_probe_pane()):
+            pane0 = _capture_probe_pane()
+            if re.search(r"│\s*❯", pane0):
                 ready = True
                 break
+            if _LOGIN_SCREEN_RE.search(pane0):
+                return _AUTH_NEEDED
             time.sleep(1)
         if not ready:
             return None
@@ -202,12 +237,13 @@ def status():
     if not _check_enabled:
         return {"pct_used": None, "rows": [], "note": t("note_grok_skipped"), "kind": "not-checked"}
     result = _live_usage_limit()
+    if result == _AUTH_NEEDED:
+        return {"pct_used": None, "rows": [], "note": t("note_grok_login_expired"), "kind": "auth-needed"}
     if result is None:
-        # Deliberately "no-usage-api", not "auth-needed": unlike
-        # Antigravity's empty-rows case (confirmed to specifically mean
-        # sign-in-needed), a None here can just as easily mean the tmux
-        # probe timed out or grok's popup layout moved — not a login
-        # problem, so it shouldn't claim OFFLINE via health_reason_auth.
+        # Deliberately "no-usage-api", not "auth-needed": a None here can
+        # just as easily mean the tmux probe timed out or grok's popup
+        # layout moved. Only a missing stored login or a login screen in
+        # the pane (see _AUTH_NEEDED above) is reported as auth-needed.
         return {"pct_used": None, "rows": [], "note": t("note_grok_no_usage"), "kind": "no-usage-api"}
     label, pct_used, reset_text = result
     row = (label, pct_used, _reset_with_countdown(reset_text))

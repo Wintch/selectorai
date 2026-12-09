@@ -165,7 +165,7 @@ def test_grok_ok(monkeypatch_run):
     session_name = grok._PROBE_SESSION
     monkeypatch_run({
         ("tmux", "kill-session", "-t", session_name): "",
-        ("tmux", "new-session", "-d", "-s", session_name, "-x", "200", "-y", "50", "grok"): "",
+        ("tmux", "new-session", "-d", "-s", session_name, "-x", "200", "-y", "50", *grok._PROBE_CMD): "",
         ("tmux", "capture-pane", "-t", session_name, "-p"): _GROK_PANE_WITH_USAGE,
         ("tmux", "send-keys", "-t", session_name, "/info"): "",
         ("tmux", "send-keys", "-t", session_name, "Enter"): "",
@@ -173,7 +173,9 @@ def test_grok_ok(monkeypatch_run):
     })
     orig_available = grok.session.available
     orig_sleep = grok.time.sleep
+    orig_has_login = grok._has_login
     grok.session.available = lambda: True
+    grok._has_login = lambda: True
     grok.time.sleep = lambda s: None  # this test's pane is "ready" from the first capture, so nothing waits on real time
     grok.set_check_enabled(True)
     try:
@@ -181,6 +183,7 @@ def test_grok_ok(monkeypatch_run):
     finally:
         grok.session.available = orig_available
         grok.time.sleep = orig_sleep
+        grok._has_login = orig_has_login
         grok.set_check_enabled(False)
     assert_status_shape("grok ok", st)
     check("grok ok: kind == ok", st["kind"] == "ok")
@@ -194,7 +197,7 @@ def test_grok_no_usage(monkeypatch_run):
     session_name = grok._PROBE_SESSION
     monkeypatch_run({
         ("tmux", "kill-session", "-t", session_name): "",
-        ("tmux", "new-session", "-d", "-s", session_name, "-x", "200", "-y", "50", "grok"): "",
+        ("tmux", "new-session", "-d", "-s", session_name, "-x", "200", "-y", "50", *grok._PROBE_CMD): "",
         ("tmux", "capture-pane", "-t", session_name, "-p"): _GROK_PANE_NO_USAGE,
         ("tmux", "send-keys", "-t", session_name, "/info"): "",
         ("tmux", "send-keys", "-t", session_name, "Enter"): "",
@@ -203,7 +206,9 @@ def test_grok_no_usage(monkeypatch_run):
     })
     orig_available = grok.session.available
     orig_sleep = grok.time.sleep
+    orig_has_login = grok._has_login
     grok.session.available = lambda: True
+    grok._has_login = lambda: True
     grok.time.sleep = lambda s: None
     grok.set_check_enabled(True)
     try:
@@ -211,11 +216,76 @@ def test_grok_no_usage(monkeypatch_run):
     finally:
         grok.session.available = orig_available
         grok.time.sleep = orig_sleep
+        grok._has_login = orig_has_login
         grok.set_check_enabled(False)
     assert_status_shape("grok no-usage", st)
     check("grok no-usage: kind == no-usage-api", st["kind"] == "no-usage-api")
     check("grok no-usage: pct_used is None", st["pct_used"] is None)
     check("grok no-usage: no rows", st["rows"] == [])
+
+
+def test_grok_no_stored_login_never_starts_grok(monkeypatch_run):
+    # Regression 2026-12-09: with an expired session the probe's real grok
+    # started its own browser sign-in. No stored login -> report auth-needed
+    # and make NO subprocess call at all (the fake raises on any call).
+    monkeypatch_run({})
+    subprocess.run.calls.clear()
+    orig_available, orig_login = grok.session.available, grok._has_login
+    grok.session.available = lambda: True
+    grok._has_login = lambda: False
+    grok.set_check_enabled(True)
+    try:
+        st = grok.status()
+    finally:
+        grok.session.available, grok._has_login = orig_available, orig_login
+        grok.set_check_enabled(False)
+    assert_status_shape("grok no-login", st)
+    check("grok no-login: kind == auth-needed", st["kind"] == "auth-needed")
+    check("grok no-login: grok/tmux never invoked", subprocess.run.calls == [])
+
+
+def test_grok_login_screen_is_auth_needed(monkeypatch_run):
+    session_name = grok._PROBE_SESSION
+    monkeypatch_run({
+        ("tmux", "kill-session", "-t", session_name): "",
+        ("tmux", "new-session", "-d", "-s", session_name, "-x", "200", "-y", "50", *grok._PROBE_CMD): "",
+        ("tmux", "capture-pane", "-t", session_name, "-p"): "Your session has expired. Run `grok login` to sign in again.\n",
+        ("tmux", "send-keys", "-t", session_name, "Escape"): "",
+    })
+    orig_available, orig_login, orig_sleep = grok.session.available, grok._has_login, grok.time.sleep
+    grok.session.available = lambda: True
+    grok._has_login = lambda: True
+    grok.time.sleep = lambda s: None
+    grok.set_check_enabled(True)
+    try:
+        st = grok.status()
+    finally:
+        grok.session.available, grok._has_login, grok.time.sleep = orig_available, orig_login, orig_sleep
+        grok.set_check_enabled(False)
+    check("grok login screen: kind == auth-needed", st["kind"] == "auth-needed")
+
+
+def test_grok_probe_cannot_open_a_browser():
+    check("probe runs grok with no display and a failing BROWSER",
+          grok._PROBE_CMD[:6] == ["env", "-u", "DISPLAY", "-u", "WAYLAND_DISPLAY", "BROWSER=/bin/false"]
+          and grok._PROBE_CMD[-1] == "grok")
+
+
+def test_grok_has_login_reads_no_secrets():
+    import tempfile
+    from pathlib import Path as P
+    orig = P.home
+    with tempfile.TemporaryDirectory() as tmp:
+        P.home = classmethod(lambda cls: P(tmp))
+        try:
+            check("no auth.json -> False", grok._has_login() is False)
+            (P(tmp) / ".grok").mkdir()
+            (P(tmp) / ".grok" / "auth.json").write_text('{"scope": {"key": "k"}}')
+            check("entry without refresh_token -> False", grok._has_login() is False)
+            (P(tmp) / ".grok" / "auth.json").write_text('{"scope": {"refresh_token": "x"}}')
+            check("entry with refresh_token -> True", grok._has_login() is True)
+        finally:
+            P.home = orig
 
 
 def test_grok_tmux_missing():
@@ -333,6 +403,8 @@ def main():
         test_antigravity_no_usage(install_canned)
         test_grok_ok(install_canned)
         test_grok_no_usage(install_canned)
+        test_grok_no_stored_login_never_starts_grok(install_canned)
+        test_grok_login_screen_is_auth_needed(install_canned)
     finally:
         subprocess.run = orig_run
 
@@ -342,6 +414,8 @@ def main():
     test_antigravity_not_checked()
     test_grok_not_checked()
     test_grok_tmux_missing()
+    test_grok_probe_cannot_open_a_browser()
+    test_grok_has_login_reads_no_secrets()
     test_codex_status_is_always_no_usage_api()
     test_codex_has_no_dead_ratelimit_machinery()
     test_antigravity_launch_default_is_not_a_permission_bypass()
