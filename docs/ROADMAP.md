@@ -13,7 +13,7 @@ from other projects.
 
 Already shipped and therefore not listed: read-only update checks in
 `status` and the picker (see "Update checks" in
-[`docs/NOTES.md`](NOTES.md)).
+[`docs/BEHAVIOR.md`](BEHAVIOR.md)).
 
 ## Deepening the existing providers
 

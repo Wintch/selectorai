@@ -12,7 +12,7 @@ costs context tokens on **every** session whether or not it is invoked, and
 providers differ in whether you can see or control that cost.
 
 Same rule as [`docs/RESEARCH.md`](RESEARCH.md) and
-[`docs/NOTES.md`](NOTES.md): every claim below is either **verified**
+[`docs/BEHAVIOR.md`](BEHAVIOR.md): every claim below is either **verified**
 (confirmed against a real command's actual output or a real config file) or
 **unverified** (the `--help` text did not confirm it, or running the real
 command risked a side effect such as an auth popup or network mutation, so it
@@ -206,7 +206,7 @@ command's output is quoted only when it was confirmed safe first (a
 
 `check_update()` has since been added to the provider contract (see
 [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) and "Update checks" in
-[`docs/NOTES.md`](NOTES.md)); Antigravity returns `None` for the reason
+[`docs/BEHAVIOR.md`](BEHAVIOR.md)); Antigravity returns `None` for the reason
 above. Still open: a `list_plugins()` counterpart, which would follow the
 same optional-function, `None`-when-unsafe shape `list_models()` uses, and
 the always-on-cost warning, which is only actionable today on Claude Code

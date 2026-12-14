@@ -121,7 +121,7 @@ def launch(yolo, prompt, cont):
     # No per-launch "safer" flag exists: approvals are the persisted
     # `approvals.mode` (manual/smart/off) in config.yaml, so the non-yolo
     # launch just honours whatever the user configured. --yolo bypasses all
-    # dangerous-command approvals. Documented exception in NOTES.md.
+    # dangerous-command approvals. Documented exception in BEHAVIOR.md.
     flags = []
     if yolo:
         print(t("launch_hermes_yolo"))

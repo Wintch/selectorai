@@ -185,7 +185,7 @@ in the old language on screen until the *next* full run.
 
 ## Language
 
-Three languages: **English (default)**, **Русский**, **Español**. Strings
+Three languages: **English (default)**, **Russian**, **Spanish**. Strings
 live in `i18n/en.json` / `i18n/es.json` / `i18n/ru.json` — not inline in the
 code — so adding a language or fixing a translation means editing a JSON
 file, not touching Python. Each file is flat `key: value` plus a `_name`
@@ -220,7 +220,7 @@ time, and gated providers' `note` field is similarly pre-rendered. Live-
 reproduced: `./selectorai.py --lang ru status` (writes the cache in
 Russian) immediately followed by `./selectorai.py --lang en status` (still
 within the TTL, no `--refresh`) showed English labels with a Russian
-`сброс через 2д 22ч` countdown still glued onto Grok's and Antigravity's
+countdown still glued onto Grok's and Antigravity's
 reset text — the cache entry was reused as-is because it was still fresh
 by *time*, with no check for which language it was rendered in.
 

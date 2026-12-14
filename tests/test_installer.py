@@ -27,6 +27,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 import sai.paths as paths  # noqa: E402
 from sai import providers  # noqa: E402
+from sai.i18n import LANG_CODES, STRINGS  # noqa: E402
 from sai.installer import cmd_setup  # noqa: E402
 
 
@@ -90,7 +91,7 @@ def test_dry_run_flow():
 
     out = buf.getvalue()
     check("dry-run: produced non-empty output", len(out) > 0)
-    check("dry-run: shows the dry-run banner", "dry-run" in out.lower() or "пробный" in out.lower())
+    check("dry-run: shows the dry-run banner", any(STRINGS[c]["setup_dry_run_banner"] in out for c in LANG_CODES))
 
     for p in providers.ORDER:
         label = providers.label(p)
@@ -187,8 +188,7 @@ def test_interactive_guard_blocks_non_tty():
     out = out_buf.getvalue()
     check("non-tty guard: raised SystemExit(1)", exit_code == 1)
     # All three i18n/*.json translations of setup_needs_tty contain the
-    # literal substring "tty" (en: "a real tty", es: "una tty real", ru:
-    # "настоящим tty") — checking for it is locale-independent, which
+    # literal substring "tty" — checking for it is locale-independent, which
     # matters here since LANG_FILE (unlike STATE_DIR above) is bound at
     # import time from the *real* ~/.selectorai, not the tempdir.
     check("non-tty guard: printed the needs-a-tty message", "tty" in out.lower())

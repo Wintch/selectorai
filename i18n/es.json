@@ -74,7 +74,7 @@
   "note_codex_unknown_date": "desconocido (no se pudo interpretar la fecha, último mensaje: {msg})",
   "note_antigravity_no_usage": "no hay % de uso disponible (no confirmado vía CLI) — ejecuta 'agy' una vez para iniciar sesión",
   "note_antigravity_skipped": "no comprobado (pasa --check-antigravity para probar; hazlo solo después de que 'agy' ya haya iniciado sesión una vez — si no, abre una ventana de login de Google)",
-  "note_grok_skipped": "no comprobado (pasa --check-grok para probar; abre una sesión real de grok en una ventana tmux descartable para leer su pestaña Usage limit, ya que ese dato no existe en modo headless — ver docs/NOTES.md)",
+  "note_grok_skipped": "no comprobado (pasa --check-grok para probar; abre una sesión real de grok en una ventana tmux descartable para leer su pestaña Usage limit, ya que ese dato no existe en modo headless — ver docs/BEHAVIOR.md)",
   "note_grok_no_usage": "no hay % de uso disponible — el chequeo en vivo por tmux no encontró la solapa Usage limit (puede que la sesión de grok no haya arrancado a tiempo, o que su layout haya cambiado; no necesariamente un problema de login)",
   "grok_experimental_caveat": "⚠ experimental — trata esta barra como \"alguna señal\", no como una cuenta regresiva confiable: se observó en vivo que el acceso puede cortarse mientras esta lectura sigue marcando 0% usado, así que el número de arriba y lo que realmente corta el acceso no parecen medir lo mismo",
   "note_no_status_configured": "no hay chequeo de estado configurado",

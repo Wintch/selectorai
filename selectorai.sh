@@ -235,7 +235,7 @@ provider_status_antigravity() {
   # the CHECK_ANTIGRAVITY comment at the top of this file). Skip the call
   # entirely unless explicitly asked. Confirmed live even AFTER logging in
   # this can still happen unpredictably — session persistence has been
-  # unreliable in some agy builds (see docs/NOTES.md). The `timeout 10`
+  # unreliable in some agy builds (see docs/BEHAVIOR.md). The `timeout 10`
   # below is what keeps that from hanging this script if it happens.
   if [ "$CHECK_ANTIGRAVITY" -ne 1 ]; then
     STATUS_NOTE="not checked (pass --check-antigravity to probe; only do this after 'agy' has logged in once — otherwise it opens a Google OAuth browser popup, and can even after login due to upstream session-persistence bugs)"

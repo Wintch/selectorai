@@ -9,7 +9,7 @@ to grok's current TUI layout in a way a flag or JSON endpoint wouldn't be.
 See _live_usage_limit() below for what's confirmed and why headless mode
 can't do this instead.
 
-EXPERIMENTAL, separately from the above: confirmed live (see docs/NOTES.md's
+EXPERIMENTAL, separately from the above: confirmed live (see docs/BEHAVIOR.md's
 "Marked experimental" section) that the "Weekly limit" bar this scrapes
 doesn't reliably predict the real cutoff — an account was observed
 getting cut off entirely while this same reading still said 0% used. status() always

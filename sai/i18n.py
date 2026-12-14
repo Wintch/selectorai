@@ -81,9 +81,9 @@ def cmd_lang(argv):
             print(t("lang_invalid", choice=choice, options=", ".join(LANG_CODES)))
             sys.exit(1)
     else:
-        # Deliberately trilingual and not routed through t(): the reader has
-        # not picked a language yet, so no single language is right here.
-        print("Pick a language / Elige un idioma / Выберите язык:")
+        # Plain English and not routed through t(): the reader has not picked
+        # a language yet. The list below shows each language's own name.
+        print("Pick a language:")
         for i, code in enumerate(LANG_CODES, start=1):
             print(f"  {i}) {LANG_NAMES[code]} ({code})")
         raw = (_prompt("> ") or "").strip()

@@ -109,7 +109,7 @@ def _fetch_provider_data(installed, force_refresh):
     update-check probe all at the same time (three threads, not three
     sequential blocking calls) so wiring in the newer two checks doesn't
     add wall time on top of what fetch_all_statuses already took by
-    itself — see docs/NOTES.md's "Service status" and "Update checks"
+    itself — see docs/BEHAVIOR.md's "Service status" and "Update checks"
     sections for that reasoning, and docs/CAPABILITIES.md for why
     the update check (claude/codex/grok confirmed safe, antigravity
     always returns None) is safe to run unconditionally alongside the

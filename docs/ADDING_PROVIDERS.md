@@ -63,7 +63,7 @@ confirmed a read-only way to do that (Antigravity does this today).
 2. **Find the install command, and confirm it needs no sudo.** All
    existing providers install into the user's home directory
    (`~/.local/bin`, `~/.codex/`, etc.) — see
-   [`docs/NOTES.md`](NOTES.md#install-methods-all-verified-no-sudo-required).
+   [`docs/BEHAVIOR.md`](BEHAVIOR.md#install-methods-all-verified-no-sudo-required).
    A system-wide installer is a strong signal this CLI wasn't built with
    this kind of tool in mind.
 
@@ -88,7 +88,7 @@ confirmed a read-only way to do that (Antigravity does this today).
    query at all. Even if the specific data lives only in a pager-only UI
    panel with no headless or JSON path whatsoever (confirmed for Grok's
    "Usage limit" tab — see
-   [`docs/NOTES.md`](NOTES.md#groks---check-grok--live-but-via-a-tmux-driven-tui-scrape-not-a-flag)),
+   [`docs/BEHAVIOR.md`](BEHAVIOR.md#groks---check-grok--live-but-via-a-tmux-driven-tui-scrape-not-a-flag)),
    that's not automatically a dead end: a tmux-driven scrape (open the real
    TUI in a throwaway tmux session, drive it with `send-keys`, read the
    result with `capture-pane -p`) is a legitimate last resort, gated behind
@@ -101,12 +101,12 @@ confirmed a read-only way to do that (Antigravity does this today).
 6. **Find the "last used" signal.** Every existing provider derives this
    from the CLI's own local history file mtime (`~/.claude/history.jsonl`,
    etc.), never from selectorai's own launch log — see
-   [`docs/NOTES.md`](NOTES.md#last-used--solves-the-original-problem) for
+   [`docs/BEHAVIOR.md`](BEHAVIOR.md#last-used--solves-the-original-problem) for
    why. Check the CLI's own data directory for something equivalent.
 
 7. **Find the auto-approve ("yolo") flag and its safer default**, and add
    a row to the auto-mode table in
-   [`docs/NOTES.md`](NOTES.md#auto-mode-flags-per-provider). Most
+   [`docs/BEHAVIOR.md`](BEHAVIOR.md#auto-mode-flags-per-provider). Most
    existing providers have a "safer default" (some kind of workspace-scoped
    or classifier-based approval) plus a `--yolo`-triggered full bypass —
    match that shape rather than only wiring up the dangerous flag, unless
@@ -119,7 +119,7 @@ confirmed a read-only way to do that (Antigravity does this today).
    equivalent) and confirm whether it's a flag or a subcommand (Codex's
    `resume --last` reroutes the whole invocation, unlike the other three's
    plain `--continue`) — see
-   [`docs/NOTES.md`](NOTES.md#resuming---continue---c).
+   [`docs/BEHAVIOR.md`](BEHAVIOR.md#resuming---continue---c).
 
 9. **Write the module**, following the skeleton below.
 
@@ -145,7 +145,7 @@ confirmed a read-only way to do that (Antigravity does this today).
 
 13. **Update the docs.** Add the provider to the quota table in the
     README, the per-provider sections and auto-mode table in
-    [`docs/NOTES.md`](NOTES.md), and its update-check and capability
+    [`docs/BEHAVIOR.md`](BEHAVIOR.md), and its update-check and capability
     findings in [`docs/CAPABILITIES.md`](CAPABILITIES.md). Mark anything
     unverified as assumed, per
     [rule 5](ARCHITECTURE.md#safety-rules).
@@ -186,7 +186,7 @@ LOGIN_STATUS_CMD = ["example", "login", "status"]  # or None
 
 def last_used_epoch():
     # Prefer the CLI's own local history/log file mtime over anything
-    # selectorai tracks itself — see NOTES.md's "Last used" section.
+    # selectorai tracks itself — see BEHAVIOR.md's "Last used" section.
     f = Path.home() / ".example" / "history.jsonl"
     return int(f.stat().st_mtime) if f.exists() else 0
 
@@ -244,7 +244,7 @@ def check_update():
 def launch(yolo, prompt, cont):
     # Fixed "preset" flags — the same ones fire on every launch. Safer
     # default first, then the full-bypass flag under --yolo. See
-    # NOTES.md's "Auto-mode flags, per provider" table.
+    # BEHAVIOR.md's "Auto-mode flags, per provider" table.
     if yolo:
         args = ["example", "--dangerously-skip-permissions"]
     else:
@@ -273,14 +273,14 @@ one applies while you are onboarding a new CLI.
   invocation degrades gracefully (prints an error) rather than falling
   through to an interactive flow. Antigravity is the worked example: its
   unauthenticated `-p "/usage"` opens a Google OAuth browser window — see
-  NOTES.md's
-  ["Antigravity's live usage check is opt-in"](NOTES.md#antigravitys-live-usage-check-is-opt-in---check-antigravity).
+  BEHAVIOR.md's
+  ["Antigravity's live usage check is opt-in"](BEHAVIOR.md#antigravitys-live-usage-check-is-opt-in---check-antigravity).
   If you can't confirm safety, gate the call behind an explicit opt-in flag
   with a long-backoff cache, same shape as `--check-antigravity`.
 - **Never mutate shared terminal state** (rule 2). If you need to fix up a
   CLI's output (for example a URL its own line-wrapping split), do it
-  after the fact like `auth`'s tee-and-reconstruct approach — see NOTES.md's
-  ["Logging in (`auth`)"](NOTES.md#logging-in-auth--one-flag-every-provider-clean-url-every-time)
+  after the fact like `auth`'s tee-and-reconstruct approach — see BEHAVIOR.md's
+  ["Logging in (`auth`)"](BEHAVIOR.md#logging-in-auth--one-flag-every-provider-clean-url-every-time)
   — not by changing the terminal underneath it.
 - **`launch()` must end in `os.execvp(...)`** (rule 3), never
   `subprocess.run(..., capture_output=True)`.

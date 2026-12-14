@@ -99,8 +99,8 @@ of restating them.
 4. **Every user-facing string goes through `t()`** and lives in all three
    `i18n/*.json` files. No inline English in the picker, `status` output or
    provider modules. (The one deliberate exception is the first-run
-   language prompt in `sai/i18n.py`, which is shown in all three languages
-   because no language is chosen yet.)
+   language prompt in `sai/i18n.py`, which is plain English because no
+   language is chosen yet; the list under it shows each language's own name.)
 5. **Verified vs. assumed is always marked.** If a behavior wasn't
    confirmed against the real CLI (`--help`, live run, or shipped docs),
    the code comment and the docs say so.

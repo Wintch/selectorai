@@ -49,7 +49,7 @@ caveats worth reading before you trust them blindly.
   They never install anything; Antigravity is skipped because its update
   command can't be confirmed read-only. Some probes (Grok's, Hermes's) contact the
   provider's update server.
-- **Three languages** (English, Español, Русский) and **three themes**,
+- **Three languages** (English, Spanish, Russian) and **three themes**,
   switchable live from inside the picker (`L`/`T`). Languages are
   `i18n/{en,es,ru}.json` (flat key/value, identical key sets); a theme is
   a standalone Textual stylesheet in `themes/*.tcss`, so dropping in a
@@ -89,7 +89,7 @@ No test ever invokes a real AI CLI.
 | **Hermes Agent** | ➖ Not applicable | Hermes is model-agnostic: the quota belongs to whichever backend you pointed it at (NVIDIA, OpenRouter, Anthropic…), not to Hermes, so selectorai shows a note instead of a number and runs nothing to find one. Its last-use time (from `~/.hermes`) and update check still work. See [docs/HERMES.md](docs/HERMES.md). |
 
 Full sourcing, confirmation steps, and the incidents behind each of these
-is in [`docs/NOTES.md`](docs/NOTES.md#what-status-actually-means-per-provider).
+is in [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md#what-status-actually-means-per-provider).
 
 ## Commands
 
@@ -127,7 +127,7 @@ inert on `status`, `auth`, `models`, etc.):
 
 | Flag | Effect |
 |---|---|
-| `--yolo` | Full permission bypass instead of each provider's safer default (see [`docs/NOTES.md`](docs/NOTES.md#auto-mode-flags-per-provider)). |
+| `--yolo` | Full permission bypass instead of each provider's safer default (see [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md#auto-mode-flags-per-provider)). |
 | `--continue`, `-c` | Resume the chosen provider's most recent session instead of starting fresh. |
 
 Flags compose and order doesn't matter: `./selectorai.py -c --yolo "keep going"`.
@@ -152,7 +152,7 @@ Everything mutable lives here, never in the repo — the repo is safe to
 
 - **Background sessions**: when `tmux` is installed, launches run inside a
   shared detached session so an SSH drop doesn't kill them — see
-  [`docs/NOTES.md`](docs/NOTES.md#background-sessions-tmux--reattach-after-an-ssh-drop).
+  [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md#background-sessions-tmux--reattach-after-an-ssh-drop).
 - **SSH context** (`status --who`): an opt-in view of who else is
   connected. It never runs unless you pass `--who`. It reads the
   `SSH_CONNECTION`/`SSH_TTY`/`SSH_CLIENT` environment variables (to
@@ -174,7 +174,7 @@ Everything mutable lives here, never in the repo — the repo is safe to
   exercised against a real tmux through `--check-grok`.
 
 Full detail, sourcing, and the incidents behind each of these is in
-[`docs/NOTES.md`](docs/NOTES.md#known-limitations).
+[`docs/BEHAVIOR.md`](docs/BEHAVIOR.md#known-limitations).
 
 ## Contributing
 
@@ -191,7 +191,7 @@ follow live in one place:
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module layout, the provider contract, and the safety rules. |
 | [`docs/ADDING_PROVIDERS.md`](docs/ADDING_PROVIDERS.md) | Step-by-step guide and skeleton for a new provider. |
-| [`docs/NOTES.md`](docs/NOTES.md) | Behavior reference: what each provider's status really means, flags, caching, state files, known limitations. |
+| [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md) | Behavior reference: what each provider's status really means, flags, caching, state files, known limitations. |
 | [`docs/CAPABILITIES.md`](docs/CAPABILITIES.md) | Audit of what each CLI exposes for plugins, skills, MCP, subagents, update checks and sessions. |
 | [`docs/RESEARCH.md`](docs/RESEARCH.md) | Candidate providers considered and a survey of adjacent projects. |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Ranked near-term provider additions, a local-model integration plan, and ideas borrowed (with credit) from adjacent projects. |
