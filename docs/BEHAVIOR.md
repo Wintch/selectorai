@@ -35,6 +35,7 @@ providers are in [`docs/RESEARCH.md`](RESEARCH.md).
 - [Install methods](#install-methods-all-verified-no-sudo-required)
 - [Antigravity's opt-in usage check (`--check-antigravity`)](#antigravitys-live-usage-check-is-opt-in---check-antigravity)
 - [Grok's `--check-grok` — tmux-driven TUI scrape](#groks---check-grok--live-but-via-a-tmux-driven-tui-scrape-not-a-flag)
+- [Hermes Agent](#hermes-agent)
 - [Antigravity auth over SSH / Error 400](#antigravity-auth-over-ssh--remote-console)
 - [Providers considered and not added](#providers-considered-and-not-added)
 - [Known limitations](#known-limitations)
@@ -48,7 +49,7 @@ providers are in [`docs/RESEARCH.md`](RESEARCH.md).
 ./selectorai.py setup --dry-run   # non-interactive: prints what each step WOULD do, changes nothing
 ```
 
-Ten steps, each skippable (just answer N or hit Enter), each one reusing
+Ten steps, every offer skippable (just answer N or hit Enter), each one reusing
 the real subcommand it's offering rather than a separate implementation:
 language (`lang`'s picker) → the host's load/mem/disk → every
 provider's installed/not-installed state, offering the real install
@@ -66,11 +67,12 @@ browser or touch quota: `setup` requires a real interactive terminal
 explanation instead. The one exception is `--dry-run`, which never calls
 `input()` and never shells out to anything — every offer just prints the
 command it would have run. That's the only mode automated tests are
-allowed to exercise (see `tests/test_installer.py`); nothing here can
-launch a real `claude`/`codex`/`agy`/`grok` process except the one step
-that's explicitly supposed to (a confirmed provider install, or a
-confirmed sign-in, both of which need you to type `y` yourself, at a
-keyboard, in the moment).
+allowed to exercise (see `tests/test_installer.py`).
+
+An interactive run does call provider CLIs without asking in two places: the
+sign-in status check where one exists (`claude auth status`,
+`codex login status`) and the final force-refreshed `status`. Installing,
+signing in and refreshing model listings each need you to type `y`.
 
 ## Fast Startup, Live Progress Bar & Smart Caching
 
@@ -81,6 +83,27 @@ To make startup instantaneous while providing smooth feedback:
 - **Short-Lived Status Caching**: Results are cached locally in `~/.selectorai/cache.json` for 60 seconds. Subsequent launches within that window start **instantaneously (~0.05s)**. Use `--refresh` or `-r` to force a live network check at any time.
 - **Early Re-Exec**: Direct delegation to the dedicated Textual virtual environment eliminates dual-startup overhead.
 - **Pure-Python Date Parsing**: ISO and human date strings from provider outputs are parsed in microseconds without spawning external `date` subprocesses.
+
+### Cached results are dropped when what they describe changes
+
+A cached status or update line must not outlive the thing it was measured on.
+For example, a "session expired" note or an "update available" line must not
+survive a new login or a self-update until its TTL runs out.
+
+`sai/cache.py` stores a snapshot with each entry, `_state_snapshot(p)`:
+mtime of the provider's binary (symlinks resolved, so a self-update shows) plus
+the files in the provider's optional `state_files()` (Grok: `~/.grok/auth.json`).
+An entry is refetched when its snapshot differs from the current one.
+
+- The snapshot is taken **after** the query. A probe that rewrites its own
+  auth file (Grok does) must not invalidate its own result, or every `status`
+  would start a real session again.
+- Status entries written before this field are left alone (re-probing a gated
+  provider just to add a snapshot could itself open a live session). Update
+  entries without a snapshot are refetched: `check_update()` is a pure read.
+- Only Grok declares `state_files()` so far. Antigravity does not (its credential
+  storage moved to a keyring/plugin-secrets file and was not verified), so a
+  re-login there still waits for its 30-minute TTL.
 
 ## Interactive picker: arrow keys, big letters, retro terminal look
 
@@ -211,29 +234,18 @@ Python anyway. Since `.py` became the primary version, `.sh` stays a
 plain-English, genuinely dependency-free fallback (its numbered menu) rather
 than carrying any of this too.
 
-### Fixed bug: switching `--lang` mid-cache showed mixed-language reset text
+### Cached text is re-fetched when the language changes
 
-`sai.cache.fetch_all_statuses`'s cached `status` dicts aren't raw data —
-`rows`' reset field already has `t("countdown_dh"/"countdown_hm"/
-"countdown_m", ...)` baked in by `sai.timeutil._format_countdown` at fetch
-time, and gated providers' `note` field is similarly pre-rendered. Live-
-reproduced: `./selectorai.py --lang ru status` (writes the cache in
-Russian) immediately followed by `./selectorai.py --lang en status` (still
-within the TTL, no `--refresh`) showed English labels with a Russian
-countdown still glued onto Grok's and Antigravity's
-reset text — the cache entry was reused as-is because it was still fresh
-by *time*, with no check for which language it was rendered in.
+`sai.cache.fetch_all_statuses`'s cached `status` dicts aren't raw data:
+`rows`' reset field already has the `countdown_*` strings baked in by
+`sai.timeutil._format_countdown` at fetch time, and gated providers' `note`
+field is rendered the same way. So each cache entry records `"lang"` at write
+time, and a read compares it with the current `get_lang()`. A mismatch forces a
+live re-fetch regardless of the TTL, so `--lang` never shows text left over in
+another language. An entry without the field counts as a mismatch.
 
-Fixed with a per-entry check rather than reworking the cache to store raw
-data and render at display time (a much bigger change to every provider's
-status() contract). The same kind of check already exists for the opt-in
-providers: an entry cached while a `--check-*` toggle was off is re-fetched
-once it is turned on (`kind`-based). Each cache entry now also records `"lang"` at write
-time, and a read compares it against the current `get_lang()` — a mismatch
-forces a live re-fetch regardless of the TTL, same as a stale `kind` does
-for Antigravity/Grok's opt-in gate. Entries written before this field
-existed have `entry.get("lang") is None`, never equal to a real lang code,
-so they self-heal into the new shape on next write, no migration needed.
+The same kind of check covers the opt-in providers: an entry cached while a
+`--check-*` toggle was off is re-fetched once it is turned on (`kind`-based).
 
 ## Reset times: countdown, not just a date
 
@@ -304,10 +316,10 @@ service, to print your public IP. If that request fails the line is skipped.
 | **Claude Code** | ✅ real, live | `claude -p "/usage"` — this is the only CLI with a working non-interactive usage query confirmed without any extra gating | Exact reset time per bucket (session 5h, weekly, weekly-Fable). Which buckets `/usage` prints differs between Claude Code versions (a recent build printed only the weekly ones), so a bucket that wasn't parsed is simply absent: never shown as a made-up `0% used`, never counted toward the worst-case percentage |
 | **Codex CLI** | ✅ real, as of the last Codex turn | No non-interactive command exists (not in `codex --help`, `codex login status` or `codex doctor`), but Codex appends its own rate-limit readout to every session transcript, `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (`token_count` events with `rate_limits.primary/secondary`). `status()` reads the tail of the newest transcripts: a pure file read, no launch, no network, no tmux (see [below](#codex-usage-is-read-from-its-session-transcripts)) | `resets_at` epoch per window, with countdown. Window label from `window_minutes` (300 → Session 5h, 10080 → Weekly, 43200 → Monthly). `kind: "no-usage-api"` + a note when there is nothing trustworthy to show |
 | **Antigravity (`agy`)** | ✅ confirmed live, and opt-in | `agy -p "/usage"`, gated behind `--check-antigravity`. Format confirmed against a real logged-in account (see below) — but the CLI can still trigger a fresh OAuth popup even after a prior successful login, due to upstream session bugs | Exact ISO timestamp per bucket, reformatted to local time |
-| **Grok Build (xAI)** | ⚠️ confirmed live, opt-in, **experimental** | A tmux-driven scrape of `/info`'s "Usage limit" popup tab, gated behind `--check-grok` — see [below](#groks---check-grok--live-but-via-a-tmux-driven-tui-scrape-not-a-flag) for the full mechanism and why there's no flag or JSON field to poll instead. Confirmed live this bar doesn't reliably predict the real cutoff (see the "Marked experimental" subsection below) — shown with a permanent caveat line, not treated as trustworthy the way the other three are | "Resets: <Month Day, HH:MM>" text, parsed the same way Claude's human-readable reset strings are (`sai.timeutil._parse_reset_epoch`) |
+| **Grok Build (xAI)** | ⚠️ confirmed live, opt-in, **experimental** | A tmux-driven scrape of `/info`'s "Usage limit" popup tab, gated behind `--check-grok` — see [below](#groks---check-grok--live-but-via-a-tmux-driven-tui-scrape-not-a-flag) for the full mechanism and why there's no flag or JSON field to poll instead. Confirmed live this bar doesn't reliably predict the real cutoff (see the "Marked experimental" subsection below) — shown with a permanent caveat line, not treated as trustworthy the way the Claude Code, Codex and Antigravity readings are | "Resets: <Month Day, HH:MM>" text, parsed the same way Claude's human-readable reset strings are (`sai.timeutil._parse_reset_epoch`) |
 | **Hermes Agent** | ➖ not applicable | Model-agnostic: quota is whatever the chosen backend (NVIDIA NIM, OpenRouter, Anthropic…) enforces, and Hermes has no account-level limit of its own. `status()` returns `kind: "no-usage-api"` with a note and never shells out (`hermes usage --json` exists but only covers some backends; not wired in). Last-used and update checks do work | None. See [HERMES.md](HERMES.md) |
 
-Grok is a genuinely different case from the other three — not "no data",
+Grok is a genuinely different case from those three — not "no data",
 but "the data only exists inside a pager-only TUI panel, never headlessly".
 Full mechanism, the headless-mode findings that rule out a simpler
 approach, and the two-layer live confirmation behind this are in
@@ -394,9 +406,9 @@ same as a provider with no probe at all.
 ```
 
 Unlike everything above, this never runs automatically — same reasoning
-as `--check-antigravity` (see below): two of the four `models` sources
-have unverified auth behavior on a bare invocation, so this only ever
-fires on explicit request.
+as `--check-antigravity` (see below): the two providers with a `models`
+command (Antigravity and Grok) have unverified auth behavior on a bare
+invocation, so this only ever fires on explicit request.
 
 | Provider | Source | Verified |
 |---|---|---|
@@ -528,7 +540,7 @@ behavior is taken from `--help` text, not a live run):
 | Codex CLI | `codex resume --last` — a subcommand, not a flag, so `-c` reroutes the whole invocation through it | `codex resume` (no `--last`); add `--all` to include other working directories |
 | Antigravity | `-c, --continue` — same shape as Claude | `agy --conversation <id>` — resume a specific past conversation by ID |
 | Grok Build | `-c, --continue` — "most recent session for the current working directory", confirmed via `grok --help`, identical wording to Claude's | `-r, --resume [id_or_title]` — interactive picker, or match by session title (case-insensitive) |
-| Hermes Agent | `-c, --continue [NAME]` — the optional value would swallow a following subcommand, so with a prompt the flags go after `chat` (`hermes chat --continue -q "…"`) | `hermes --help` / `hermes chat --help` |
+| Hermes Agent | `-c, --continue [NAME]` — the optional value would swallow a following subcommand, so with a prompt the flags go after `chat` (`hermes chat --continue -q "…"`) | not checked |
 
 `./selectorai.py --continue` (or `-c`) passes this straight through for
 whichever provider gets chosen/launched. It resumes silently (no picker) —
@@ -590,7 +602,7 @@ Each provider's real login entry point, verified against its own `--help`
 | Codex CLI | `codex login --device-auth` — explicitly requests the URL+code flow instead of letting it default to auto-opening a local browser, so it works the same whether you're local or remote |
 | Antigravity | bare `agy` — it has no separate login subcommand; it auto-detects there's no session and runs its own local-browser-or-URL flow |
 | Grok Build | `grok login --device-auth` — same flag, same phone-friendly reasoning as Codex's |
-| Hermes Agent | `hermes model` — interactive provider/model picker (`hermes login` is deprecated, `hermes auth add` needs a provider argument). Keys can also be added with `hermes auth add <provider> --type api-key`. Whether `hermes model` opens a browser for OAuth providers is **not verified**; API-key providers (NVIDIA, OpenRouter) need none | `hermes --help` |
+| Hermes Agent | `hermes model` — interactive provider/model picker (`hermes login` is deprecated, `hermes auth add` needs a provider argument). Keys can also be added with `hermes auth add <provider> --type api-key`. Whether `hermes model` opens a browser for OAuth providers is **not verified**; API-key providers (NVIDIA, OpenRouter) need none |
 
 All five get wrapped the same way, which is the actual point of this
 command — this is the generalized fix for the
@@ -780,9 +792,9 @@ Grok Build release, and the picture changed in two ways.
    which of `/info`'s three tabs a real interactive render would default
    to. The popup's other two tabs (`Context usage`/`Session info`) are
    reachable the same headless way `/info`'s default text already covers;
-   `Usage limit` specifically has no non-interactive path at all.
+   `Usage limit` specifically has no non-interactive path through `/info`.
 
-So there's no flag or JSON field to poll — the only way to reach "Resets:
+So `/info` has no flag or JSON field to poll: the only way to reach "Resets:
 <date>" is to actually run the TUI and read the screen. `--check-grok` /
 `check-grok on` (`sai.providers.grok.status()` → `_live_usage_limit()`)
 does exactly that, opening a real `grok` session inside a **throwaway tmux
@@ -802,17 +814,40 @@ way):
    the "Resets: ..." text.
 5. `Escape` then `kill-session`, always, via `finally`.
 
-This is a materially different risk profile than Antigravity's gate — no
-OAuth-popup risk, since a grok.com login doesn't re-prompt mid-session
-the way Antigravity's flaky session handling does — but it IS slower (a
-real TUI boot every time, not one subprocess call) and coupled to grok's
-current popup layout in a way a flag or JSON endpoint wouldn't be, which is
-why it's opt-in via the same `--check-*`/`check-* on` shape rather than
-default-on. A failed probe (session never ready, or the Tab-cycle never
+A real `grok` with an expired session starts its own sign-in, so the probe
+guards against that (next section). It is also slow (a real TUI boot every
+time, not one subprocess call) and coupled to grok's current popup layout in a
+way a flag or JSON endpoint wouldn't be, which is why it's opt-in via the same
+`--check-*`/`check-* on` shape rather than default-on. A failed probe (session never ready, or the Tab-cycle never
 finds "Weekly limit") reports `kind: "no-usage-api"`, not `"auth-needed"` —
 unlike Antigravity's empty-rows case (confirmed to specifically mean
 sign-in-needed), a failed Grok probe just as easily means a slow tmux
-session or a future popup-layout change, not a login problem.
+session or a future popup-layout change, not a login problem. The exceptions
+are a missing stored login and a visible sign-in screen, described below.
+
+### Guarding the probe against a sign-in window
+
+The opt-in `--check-grok` probe starts a real interactive `grok` in tmux. With
+an expired session, grok starts its own inline sign-in (its log shows
+`auth: inline auth flow ... headless:false`), which opens a browser window:
+invisible and a hang over SSH. `sai/providers/grok.py` guards against that:
+
+- No stored login in `~/.grok/auth.json` (no entry with a refresh token) ->
+  report `auth-needed` and **do not start grok at all**.
+- The probe starts grok as `env -u DISPLAY -u WAYLAND_DISPLAY BROWSER=/bin/false grok`
+  so it cannot open a window on Linux/BSD (macOS `open` ignores both).
+- If the ready prompt never appears and the pane mentions signing in, report
+  `auth-needed` (wording **verified** 2026-12-09 on grok 1.0.106: "Approve in your browser to finish signing in" / "Waiting for approval…", captured from a throwaway HOME holding a fake stored login, under the probe's no-display env — no browser opened).
+- To sign in again: `./selectorai.py auth grok` (device-code login, no local browser).
+
+Not covered: a stored login whose refresh token has expired or was revoked
+still looks valid offline. grok is then started and begins its sign-in flow;
+the login-screen check above reports `auth-needed`. On macOS the environment
+guard does not stop `open`, so a window can appear there.
+
+grok 1.0.106 also lists `grok usage --json` (plan usage limit). Its help says
+it needs Grok's background service. selectorai starts no provider background
+services, so the command has not been evaluated (unverified) and is not used.
 
 ### Marked experimental: the "Weekly limit" bar doesn't predict the real cutoff
 
@@ -841,6 +876,41 @@ check, which has never shown this kind of numbers-vs-reality mismatch.
 Separately: `launch()` never passes `-m/--model` for Grok, same as it doesn't
 pin a model for Claude, Codex, or Antigravity — whichever model the account
 actually has access to is whatever `grok` defaults to on its own.
+
+## Hermes Agent
+
+Provider `hermes` (Nous Research). Install, key loading and daily use are in
+[`docs/HERMES.md`](HERMES.md). Verified 2026-12-09 against a real install,
+Hermes Agent v1.0.0, using read-only commands only.
+
+- **No quota of its own.** Hermes is model-agnostic; quota belongs to the
+  backend in its credential pool. Shown like Codex: `no-usage-api`, with a
+  note. `hermes usage --json` exists but only covers some backends and was
+  deliberately not wired in.
+- **Nothing in the background.** Installed with `--no-gateway-service`;
+  selectorai never starts `hermes gateway`. `hermes status` shows
+  `Gateway: stopped`, `Jobs: 0`.
+- **Exception, verified 2026-12-09:** opening a session (TUI or `chat -q`)
+  makes Hermes auto-start a detached `gateway run --idle-exit` helper that
+  outlives the session by `gateway.unmanaged_idle_exit_seconds` (default
+  600). With 30 it stayed up through 70s of idle in an open session and was
+  gone ~53s after `/exit`. Documented in HERMES.md as a one-time
+  `hermes config set`; selectorai never edits Hermes's config.
+- **Interactive launch from the provider** (`hermes.launch()` on a real TTY,
+  inside tmux): welcome screen and prompt come up, `/exit` returns cleanly.
+- **Install:** `install.sh` with `--no-gateway-service --skip-browser
+  --skip-computer-use` (user-level, no sudo needed).
+- **Login / keys:** `hermes model` (interactive). `hermes login` is deprecated
+  and `hermes auth add` requires a provider argument, so neither is the entry
+  point. selectorai never sees or stores a key.
+- **Resume:** `--continue` / `-c`. **Prompt:** `hermes chat -q` (`-q` exists
+  only on `chat`; on a TTY it seeds an interactive session). Flags go after
+  `chat` because `--continue` takes an optional value and would swallow a
+  following subcommand.
+- **Last used:** newest mtime of `~/.hermes/state.db` / `state.db-wal` /
+  `sessions/`. Verified after a real run (both db files update immediately).
+- **Update check:** `hermes --version` plus `hermes update --check`; only the
+  "Up to date" result is understood (the update-available text was not seen).
 
 ## Antigravity auth over SSH / remote console
 
@@ -932,83 +1002,3 @@ Not yet confirmed live either way.
 Candidates that were evaluated and rejected (Perplexity `pplx`, Chinese-model
 CLIs, Ollama, third-party routers and wrappers) live in
 [`docs/RESEARCH.md`](RESEARCH.md).
-
-## Hermes Agent
-
-Provider `hermes` (Nous Research). Install, key loading and daily use are in
-[`docs/HERMES.md`](HERMES.md). Verified 2026-12-09 against a real install,
-Hermes Agent v1.0.0, using read-only commands only.
-
-- **No quota of its own.** Hermes is model-agnostic; quota belongs to the
-  backend in its credential pool. Shown like Codex: `no-usage-api`, with a
-  note. `hermes usage --json` exists but only covers some backends and was
-  deliberately not wired in.
-- **Nothing in the background.** Installed with `--no-gateway-service`;
-  selectorai never starts `hermes gateway`. `hermes status` shows
-  `Gateway: stopped`, `Jobs: 0`.
-- **Exception, verified 2026-12-09:** opening a session (TUI or `chat -q`)
-  makes Hermes auto-start a detached `gateway run --idle-exit` helper that
-  outlives the session by `gateway.unmanaged_idle_exit_seconds` (default
-  600). With 30 it stayed up through 70s of idle in an open session and was
-  gone ~53s after `/exit`. Documented in HERMES.md as a one-time
-  `hermes config set`; selectorai never edits Hermes's config.
-- **Interactive launch from the provider** (`hermes.launch()` on a real TTY,
-  inside tmux): welcome screen and prompt come up, `/exit` returns cleanly.
-- **Install:** `install.sh` with `--no-gateway-service --skip-browser
-  --skip-computer-use` (user-level, no sudo needed).
-- **Login / keys:** `hermes model` (interactive). `hermes login` is deprecated
-  and `hermes auth add` requires a provider argument, so neither is the entry
-  point. selectorai never sees or stores a key.
-- **Resume:** `--continue` / `-c`. **Prompt:** `hermes chat -q` (`-q` exists
-  only on `chat`; on a TTY it seeds an interactive session). Flags go after
-  `chat` because `--continue` takes an optional value and would swallow a
-  following subcommand.
-- **Last used:** newest mtime of `~/.hermes/state.db` / `state.db-wal` /
-  `sessions/`. Verified after a real run (both db files update immediately).
-- **Update check:** `hermes --version` plus `hermes update --check`; only the
-  "Up to date" result is understood (the update-available text was not seen).
-
-## Grok probe must never trigger a sign-in (2026-12-09)
-
-The opt-in `--check-grok` probe starts a real interactive `grok` in tmux. With
-an expired session, grok began its own inline sign-in (its log showed
-`auth: inline auth flow ... headless:false`), which opens a browser window:
-invisible and a hang over SSH. Fixes in `sai/providers/grok.py`:
-
-- No stored login in `~/.grok/auth.json` (no entry with a refresh token) ->
-  report `auth-needed` and **do not start grok at all**.
-- The probe starts grok as `env -u DISPLAY -u WAYLAND_DISPLAY BROWSER=/bin/false grok`
-  so it cannot open a window on Linux/BSD (macOS `open` ignores both).
-- If the ready prompt never appears and the pane mentions signing in, report
-  `auth-needed` (wording **verified** 2026-12-09 on grok 1.0.106: "Approve in your browser to finish signing in" / "Waiting for approval…", captured from a throwaway HOME holding a fake stored login, under the probe's no-display env — no browser opened).
-- Fix: `./selectorai.py auth grok` (device-code login, no local browser).
-
-Not covered: a stored login whose refresh token was *revoked* still looks
-valid offline; it is only caught by the login-screen check above, after grok
-has started.
-
-Open lead: grok 1.0.106 has `grok usage --json` (plan usage limit, headless).
-Its help says it "needs Grok's background service", which breaks the
-nothing-in-the-background rule, so it is **not adopted** until evaluated.
-
-## Cached results are dropped when what they describe changes (2026-12-09)
-
-A cached status or update line must not outlive the thing it was measured on.
-Seen live: Grok's "no usage / session expired" (30 min TTL) and "installed
-v1.0.62, update available" (6 h TTL) were still on screen after the user
-logged in again and Grok had auto-updated to 1.0.106 — contradicting reality.
-
-`sai/cache.py` now stores a snapshot with each entry, `_state_snapshot(p)`:
-mtime of the provider's binary (symlinks resolved, so a self-update shows) plus
-the files in the provider's optional `state_files()` (Grok: `~/.grok/auth.json`).
-An entry is refetched when its snapshot differs from the current one.
-
-- The snapshot is taken **after** the query. A probe that rewrites its own
-  auth file (Grok does) must not invalidate its own result, or every `status`
-  would start a real session again.
-- Status entries written before this field are left alone (re-probing a gated
-  provider just to add a snapshot could itself open a live session). Update
-  entries without a snapshot are refetched: `check_update()` is a pure read.
-- Only Grok declares `state_files()` so far. Antigravity does not (its credential
-  storage moved to a keyring/plugin-secrets file and was not verified), so a
-  re-login there still waits for its 30-minute TTL.

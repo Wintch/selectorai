@@ -191,7 +191,7 @@
   "launch_hermes_safe": "Lanzando Hermes con tu modo de aprobación configurado (approvals.mode)...",
   "launch_hermes_yolo": "Lanzando Hermes en modo YOLO (--yolo)...",
   "launch_hermes_resume": "  (retomando la sesión más reciente: hermes --continue)",
-  "note_grok_login_expired": "Grok no tiene sesión o ya venció: ejecutá `./selectorai.py auth grok` (login con código de dispositivo, sin navegador en esta máquina). El chequeo de uso no abrió grok, para no disparar una ventana de inicio de sesión.",
+  "note_grok_login_expired": "Grok no tiene sesión o ya venció: ejecutá `./selectorai.py auth grok` (login con código de dispositivo, sin navegador en esta máquina).",
   "note_codex_no_snapshot": "aún no hay uso registrado (Codex lo anota tras tu primer turno)",
   "note_codex_login_changed": "cambió el login desde el último uso registrado — vuelve a aparecer tras tu próximo turno en Codex",
   "note_codex_window_reset": "la ventana del límite se reinició desde tu último turno en Codex — vuelve a aparecer tras el próximo",

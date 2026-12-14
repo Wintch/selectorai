@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Plain-python3 test: sai.cache.fetch_all_statuses's cache-freshness
 decision — TTL, the gated-provider (Antigravity/Grok) toggle-mismatch
-check, and the language-mismatch check (see docs/BEHAVIOR.md's "Fixed bug:
-switching --lang mid-cache showed mixed-language reset text").
+check, and the language-mismatch check (see docs/BEHAVIOR.md's "Cached text is
+re-fetched when the language changes").
 
 Points sai.cache.CACHE_FILE at a tempdir (never touches ~/.selectorai,
 same convention as tests/test_models.py) and monkeypatches

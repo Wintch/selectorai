@@ -174,9 +174,8 @@ def cmd_setup(argv):
     print()
 
     # 6. Grok's live usage check — same off-by-default, explain-and-offer
-    # shape as Antigravity's step above, but a different caveat (no OAuth
-    # popup risk; instead a slow tmux-driven TUI scrape — see
-    # sai.providers.grok._live_usage_limit).
+    # shape as Antigravity's step above, with its own caveat (a slow
+    # tmux-driven TUI scrape — see sai.providers.grok._live_usage_limit).
     _step_grok_check(dry_run)
     print()
 

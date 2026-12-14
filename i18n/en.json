@@ -191,7 +191,7 @@
   "launch_hermes_safe": "Launching Hermes with your configured approval mode (approvals.mode)...",
   "launch_hermes_yolo": "Launching Hermes in YOLO mode (--yolo)...",
   "launch_hermes_resume": "  (resuming most recent session: hermes --continue)",
-  "note_grok_login_expired": "Grok is signed out or its session expired: run `./selectorai.py auth grok` (device-code login, no browser needed on this machine). The usage probe did not start grok, to avoid triggering a sign-in window.",
+  "note_grok_login_expired": "Grok is signed out or its session expired: run `./selectorai.py auth grok` (device-code login, no browser needed on this machine).",
   "note_codex_no_snapshot": "no usage recorded yet (Codex logs it after your first turn)",
   "note_codex_login_changed": "login changed since the last recorded usage — shows again after your next Codex turn",
   "note_codex_window_reset": "limit window reset since your last Codex turn — shows again after your next turn",

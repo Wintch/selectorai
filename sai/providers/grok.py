@@ -2,10 +2,11 @@
 
 Live usage check, gated behind --check-grok / `check-grok on` — same
 opt-in-only shape as Antigravity's --check-antigravity, for a related but
-distinct reason: this doesn't risk a surprise OAuth popup, but it does
-mean spinning up a real interactive `grok` session inside a throwaway
-tmux window just to read one screen, which is slow (~5-20s) and coupled
-to grok's current TUI layout in a way a flag or JSON endpoint wouldn't be.
+distinct reason: it means spinning up a real interactive `grok` session
+inside a throwaway tmux window just to read one screen, which is slow
+(~5-20s) and coupled to grok's current TUI layout in a way a flag or JSON
+endpoint wouldn't be. On an expired session it can also start grok's own
+sign-in; see _PROBE_CMD and _has_login() for the guards.
 See _live_usage_limit() below for what's confirmed and why headless mode
 can't do this instead.
 
